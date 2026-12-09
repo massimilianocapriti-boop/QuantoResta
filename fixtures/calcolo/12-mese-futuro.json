@@ -1,0 +1,4 @@
+{ "nome": "Mese futuro senza dati: tutti i giorni rimasti, nessuna stima",
+  "oggi": "2026-12-08", "mese": "2027-01",
+  "dati": { "impostazioni": {"id":"impostazioni","quotaTipo":"euro","quotaCentesimi":0}, "movimenti": [] },
+  "atteso": { "entrate": 0, "entrateStimate": false, "tiRestano": 0, "giorniRimasti": 31, "alGiorno": 0 } }

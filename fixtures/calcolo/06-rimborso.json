@@ -1,0 +1,6 @@
+{ "nome": "Un rimborso abbassa le spese della sua categoria",
+  "oggi": "2026-12-08", "mese": "2026-12",
+  "dati": { "impostazioni": {"id":"impostazioni","quotaTipo":"euro","quotaCentesimi":0}, "movimenti": [
+    {"id":"m1","data":"2026-12-02","centesimi":-5000,"tipo":"spesa","conto":"nexi","categoria":"abbigliamento"},
+    {"id":"m2","data":"2026-12-04","centesimi":2000,"tipo":"spesa","conto":"nexi","categoria":"abbigliamento"} ] },
+  "atteso": { "spese": 3000, "categorie": { "abbigliamento": { "speso": 3000 } } } }

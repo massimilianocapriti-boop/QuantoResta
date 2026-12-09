@@ -1,0 +1,6 @@
+{ "nome": "Ultimo giorno del mese, in rosso",
+  "oggi": "2026-12-31", "mese": "2026-12",
+  "dati": { "impostazioni": {"id":"impostazioni","quotaTipo":"euro","quotaCentesimi":0}, "movimenti": [
+    {"id":"s1","data":"2026-11-30","centesimi":100000,"tipo":"stipendio","conto":"bper","meseAssegnato":"2026-12","chiave":"2026-11 Novembre.pdf"},
+    {"id":"m1","data":"2026-12-15","centesimi":-104500,"tipo":"spesa","conto":"bper","categoria":"casa"} ] },
+  "atteso": { "tiRestano": -4500, "giorniRimasti": 1, "alGiorno": -4500 } }

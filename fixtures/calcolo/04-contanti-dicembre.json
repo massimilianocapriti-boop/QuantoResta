@@ -1,0 +1,6 @@
+{ "nome": "Contanti: il prelievo di novembre copre 100 euro, a dicembre conta solo l'eccedenza",
+  "oggi": "2026-12-08", "mese": "2026-12",
+  "dati": { "impostazioni": {"id":"impostazioni","quotaTipo":"euro","quotaCentesimi":0}, "movimenti": [ {"id":"p1","data":"2026-11-20","centesimi":-10000,"tipo":"carico","portafoglio":"contanti","conto":"bper"},
+    {"id":"c1","data":"2026-12-03","centesimi":-6000,"tipo":"portafoglio","portafoglio":"contanti","conto":"contanti","categoria":"spesa-alimentare"},
+    {"id":"c2","data":"2026-12-05","centesimi":-7000,"tipo":"portafoglio","portafoglio":"contanti","conto":"contanti","categoria":"spesa-alimentare"} ] },
+  "atteso": { "spese": 3000, "categorie": { "spesa-alimentare": { "speso": 13000, "solito": null } } } }

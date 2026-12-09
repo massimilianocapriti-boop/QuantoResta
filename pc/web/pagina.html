@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quanto Resta</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='13' fill='%230f5e59'/%3E%3Ccircle cx='32' cy='32' r='23' fill='%23c28610'/%3E%3Ccircle cx='32' cy='32' r='20' fill='%23f2b72e'/%3E%3Cpath d='M38 23a10 10 0 1 0 0 18' fill='none' stroke='%237a4e05' stroke-width='4.5'/%3E%3Cpath d='M20 29h13M20 35h13' stroke='%237a4e05' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/stile.css">
+<script src="/formato.js"></script>
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header class="testa">
+  <div class="marchio"><span class="moneta" aria-hidden="true">€</span> Quanto Resta</div>
+  <nav class="schede" aria-label="Sezioni">
+    <a href="#mese" data-vista="mese">Mese</a>
+    <a href="#movimenti" data-vista="movimenti">Movimenti</a>
+    <a href="#pagamenti" data-vista="pagamenti">Pagamenti</a>
+    <a href="#anno" data-vista="anno">Anno</a>
+    <a href="#impostazioni" data-vista="impostazioni">Impostazioni</a>
+  </nav>
+  <button id="occhio" class="occhio" type="button" aria-pressed="false" title="Nascondi gli importi">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="aperto" d="M12 5C6.5 5 2.7 9.4 1.5 12c1.2 2.6 5 7 10.5 7s9.3-4.4 10.5-7C21.3 9.4 17.5 5 12 5zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8z"/><path class="chiuso" d="M3 4.3 4.3 3 21 19.7 19.7 21l-3.2-3.2A11 11 0 0 1 12 19C6.5 19 2.7 14.6 1.5 12a13 13 0 0 1 4-4.9zM12 5c5.5 0 9.3 4.4 10.5 7a13 13 0 0 1-2.8 3.8L8.2 6.3A10.6 10.6 0 0 1 12 5z"/></svg>
+    <span class="etichetta-occhio">Nascondi importi</span>
+  </button>
+</header>
+<div id="barra-aggiorna" class="barra" hidden>
+  <span>È pronta una versione nuova di Quanto Resta (<span id="versione-nuova"></span>).</span>
+  <button id="aggiorna-ora" type="button" class="principale">Aggiorna ora</button>
+</div>
+<div id="barra-errore" class="barra errore" role="alert" hidden>
+  Quanto Resta non risponde: forse il programma è stato chiuso. Riaprilo dal menu Start; questa finestra si ricollega da sola.
+</div>
+<main id="vista" tabindex="-1"></main>
+<div id="avviso" class="avviso" role="status" hidden></div>
+<div id="suggerimento-grafico" class="tooltip" hidden></div>
+</body>
+</html>

@@ -1,0 +1,239 @@
+// HTTP minimo solo su 127.0.0.1: pagine incorporate e /api/* (stesso schema del Calendario ferie).
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+
+namespace QuantoResta.App
+{
+    static class Server
+    {
+        static TcpListener ascolto;
+        static string origine;
+
+        // Le prese di rete di .NET Framework passano ai processi figli (Edge, installatore):
+        // senza questo la porta resterebbe occupata dopo la chiusura del programma.
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool SetHandleInformation(IntPtr hObject, int dwMask, int dwFlags);
+        static void NonEreditare(Socket s) { try { SetHandleInformation(s.Handle, 1, 0); } catch (Exception) { } }
+
+        public static void Avvia(int porta)
+        {
+            origine = "http://127.0.0.1:" + porta;
+            Exception ultimo = null;
+            for (int t = 0; t < 40 && ascolto == null; t++)
+            {
+                try
+                {
+                    var l = new TcpListener(IPAddress.Loopback, porta);
+                    NonEreditare(l.Server);
+                    l.Start();
+                    ascolto = l;
+                }
+                catch (SocketException ex) { ultimo = ex; Thread.Sleep(500); }
+            }
+            if (ascolto == null)
+                throw new Exception("La porta " + porta + " è occupata da un altro programma. " + (ultimo != null ? ultimo.Message : ""));
+            var t2 = new Thread(Accetta);
+            t2.IsBackground = true;
+            t2.Start();
+        }
+
+        public static void Ferma()
+        {
+            try { if (ascolto != null) ascolto.Stop(); } catch (Exception) { }
+        }
+
+        static void Accetta()
+        {
+            while (true)
+            {
+                TcpClient c;
+                try { c = ascolto.AcceptTcpClient(); } catch (Exception) { return; }
+                ThreadPool.QueueUserWorkItem(delegate { Gestisci(c); });
+            }
+        }
+
+        static void Gestisci(TcpClient c)
+        {
+            using (c)
+            {
+                try
+                {
+                    NonEreditare(c.Client);
+                    c.ReceiveTimeout = 10000;
+                    c.SendTimeout = 10000;
+                    var s = c.GetStream();
+                    string metodo, percorso;
+                    Dictionary<string, string> h;
+                    byte[] corpo;
+                    if (!LeggiRichiesta(s, out metodo, out percorso, out h, out corpo)) return;
+                    Instrada(s, metodo, percorso, h, corpo);
+                }
+                catch (Exception ex) { Program.Registra("Richiesta non riuscita: " + ex.Message); }
+            }
+        }
+
+        static int Cerca(byte[] pagliaio, int lunghezza, byte[] ago)
+        {
+            for (int i = 0; i + ago.Length <= lunghezza; i++)
+            {
+                int j = 0;
+                while (j < ago.Length && pagliaio[i + j] == ago[j]) j++;
+                if (j == ago.Length) return i;
+            }
+            return -1;
+        }
+
+        static bool LeggiRichiesta(NetworkStream s, out string metodo, out string percorso, out Dictionary<string, string> h, out byte[] corpo)
+        {
+            metodo = null; percorso = null; corpo = new byte[0];
+            h = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var buf = new MemoryStream();
+            var pezzo = new byte[8192];
+            var fine = new byte[] { 13, 10, 13, 10 };
+            int fineTesta = -1;
+            while (fineTesta < 0)
+            {
+                int n = s.Read(pezzo, 0, pezzo.Length);
+                if (n <= 0) return false;
+                buf.Write(pezzo, 0, n);
+                if (buf.Length > 65536) return false;
+                fineTesta = Cerca(buf.GetBuffer(), (int)buf.Length, fine);
+            }
+            byte[] tutto = buf.ToArray();
+            string[] righe = Encoding.ASCII.GetString(tutto, 0, fineTesta).Split(new[] { "\r\n" }, StringSplitOptions.None);
+            string[] prima = righe[0].Split(' ');
+            if (prima.Length < 2) return false;
+            metodo = prima[0].ToUpperInvariant();
+            percorso = prima[1];
+            for (int i = 1; i < righe.Length; i++)
+            {
+                int k = righe[i].IndexOf(':');
+                if (k > 0) h[righe[i].Substring(0, k).Trim()] = righe[i].Substring(k + 1).Trim();
+            }
+            int lung = 0;
+            string cl;
+            if (h.TryGetValue("Content-Length", out cl) && !int.TryParse(cl, out lung)) return false;
+            if (lung < 0 || lung > 4 * 1024 * 1024) return false;
+            corpo = new byte[lung];
+            int presi = Math.Min(tutto.Length - (fineTesta + 4), lung);
+            Array.Copy(tutto, fineTesta + 4, corpo, 0, presi);
+            while (presi < lung)
+            {
+                int n = s.Read(corpo, presi, lung - presi);
+                if (n <= 0) return false;
+                presi += n;
+            }
+            return true;
+        }
+
+        const string TipoJson = "application/json; charset=utf-8";
+        const string TipoTesto = "text/plain; charset=utf-8";
+
+        static void Invia(Stream s, int codice, string tipo, string testo)
+        {
+            byte[] dati = new UTF8Encoding(false).GetBytes(testo ?? "");
+            string motivo = codice == 200 ? "OK" : codice == 400 ? "Bad Request" : codice == 403 ? "Forbidden"
+                : codice == 404 ? "Not Found" : codice == 409 ? "Conflict" : "Internal Server Error";
+            string testa = "HTTP/1.1 " + codice + " " + motivo + "\r\n"
+                + "Content-Type: " + tipo + "\r\n"
+                + "Content-Length: " + dati.Length + "\r\n"
+                + "Cache-Control: no-store\r\n"
+                + "X-Content-Type-Options: nosniff\r\n"
+                + "X-Frame-Options: DENY\r\n"
+                + "Connection: close\r\n\r\n";
+            byte[] hb = Encoding.ASCII.GetBytes(testa);
+            s.Write(hb, 0, hb.Length);
+            s.Write(dati, 0, dati.Length);
+            s.Flush();
+        }
+
+        static readonly Dictionary<string, string[]> FileWeb = new Dictionary<string, string[]>
+        {
+            { "/", new[] { "pagina.html", "text/html; charset=utf-8" } },
+            { "/index.html", new[] { "pagina.html", "text/html; charset=utf-8" } },
+            { "/stile.css", new[] { "stile.css", "text/css; charset=utf-8" } },
+            { "/formato.js", new[] { "formato.js", "text/javascript; charset=utf-8" } },
+            { "/app.js", new[] { "app.js", "text/javascript; charset=utf-8" } },
+        };
+
+        static string Risorsa(string nome)
+        {
+            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(nome))
+            {
+                if (s == null) return null;
+                using (var r = new StreamReader(s, Encoding.UTF8)) return r.ReadToEnd();
+            }
+        }
+
+        static void Instrada(Stream s, string metodo, string percorso, Dictionary<string, string> h, byte[] corpo)
+        {
+            // Risponde solo a chi lo chiama come 127.0.0.1 o localhost (niente DNS rebinding).
+            string host;
+            h.TryGetValue("Host", out host);
+            if (host != "127.0.0.1:" + Program.Porta && host != "localhost:" + Program.Porta) { Invia(s, 403, TipoTesto, "Accesso negato."); return; }
+
+            string solo = percorso;
+            int q = solo.IndexOf('?');
+            if (q >= 0) solo = solo.Substring(0, q);
+
+            if (metodo == "GET" && FileWeb.ContainsKey(solo))
+            {
+                string testo = Risorsa(FileWeb[solo][0]);
+                if (testo == null) { Invia(s, 404, TipoTesto, "Non trovato."); return; }
+                Invia(s, 200, FileWeb[solo][1], testo);
+                return;
+            }
+            if (!solo.StartsWith("/api/")) { Invia(s, 404, TipoTesto, "Non trovato."); return; }
+
+            // Altri siti aperti nel browser non possono leggere né modificare i dati:
+            // l'intestazione X-QuantoResta obbliga un controllo che il server non concede.
+            string org;
+            if (!h.ContainsKey("X-QuantoResta")) { Invia(s, 403, TipoTesto, "Accesso negato."); return; }
+            if (h.TryGetValue("Origin", out org) && org != origine && org != "http://localhost:" + Program.Porta)
+            { Invia(s, 403, TipoTesto, "Accesso negato."); return; }
+
+            if (metodo == "GET" && solo == "/api/apri") { Finestra.Apri(); Invia(s, 200, TipoJson, "{}"); return; }
+            if (metodo == "GET" && solo == "/api/stato") { Invia(s, 200, TipoJson, Stato()); return; }
+            if (metodo == "POST" && solo == "/api/aggiorna")
+            {
+                string errore = Aggiornamento.Avvia();
+                if (errore != null) { Invia(s, 400, TipoJson, Json.Scrivi(new Dictionary<string, object> { { "errore", errore } })); return; }
+                Invia(s, 200, TipoJson, "{}");
+                Program.Esci();
+                return;
+            }
+
+            Risposta r;
+            string testoCorpo = new UTF8Encoding(false).GetString(corpo);
+            lock (Program.Blocco) r = Api.Gestisci(Program.Archivio, metodo, percorso, testoCorpo, DateTime.Now);
+            Invia(s, r.codice, TipoJson, r.json);
+        }
+
+        static string Stato()
+        {
+            string ultima = null;
+            lock (Program.Blocco)
+            {
+                foreach (var m in Program.Archivio.Dati.movimenti)
+                    if (!m.eliminato && m.tipo == "stipendio" && m.fonte == "busta" && (ultima == null || string.CompareOrdinal(m.data, ultima) > 0))
+                        ultima = m.data;
+            }
+            return Json.Scrivi(new Dictionary<string, object>
+            {
+                { "versione", Aggiornamento.Etichetta(Aggiornamento.VersioneAttuale()) },
+                { "versioneNuova", Aggiornamento.Etichetta(Aggiornamento.VersioneNuova()) },
+                { "ultimaLetturaBuste", Program.UltimaBusta },
+                { "ultimaBusta", ultima },
+                { "ultimoBackup", Program.UltimoBackup },
+                { "fileDati", Program.Archivio.Percorso }
+            });
+        }
+    }
+}

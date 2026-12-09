@@ -1,0 +1,8 @@
+{ "nome": "Base: stipendio, quota, spese e una bolletta da pagare",
+  "oggi": "2026-12-08", "mese": "2026-12",
+  "dati": { "impostazioni": {"id":"impostazioni","quotaTipo":"euro","quotaCentesimi":40000}, "ricorrenti": [ {"id":"luce","nome":"Luce","categoria":"bollette","centesimi":38000,"frequenzaMesi":1,"inizio":"2026-10-20","testo":"ENEL","tolleranzaPercento":20} ], "movimenti": [ {"id":"s1","data":"2026-11-30","centesimi":260000,"tipo":"stipendio","conto":"bper","fonte":"busta","meseAssegnato":"2026-12","chiave":"2026-11 Novembre.pdf"},
+    {"id":"m1","data":"2026-12-02","centesimi":-41000,"tipo":"spesa","conto":"bper","categoria":"spesa-alimentare"},
+    {"id":"m2","data":"2026-12-03","centesimi":-30000,"tipo":"spesa","conto":"nexi","categoria":"auto"},
+    {"id":"m3","data":"2026-12-05","centesimi":-50000,"tipo":"spesa","conto":"bper","categoria":"casa"} ] },
+  "atteso": { "entrate": 260000, "entrateStimate": false, "quota": 40000, "messiDaParte": 40000, "spese": 121000,
+              "daPagare": 38000, "tiRestano": 61000, "giorniRimasti": 24, "alGiorno": 2541 } }

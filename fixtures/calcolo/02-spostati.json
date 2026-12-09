@@ -1,0 +1,6 @@
+{ "nome": "Soldi spostati su altri conti oltre la quota, e una parte ripresa",
+  "oggi": "2026-12-08", "mese": "2026-12",
+  "dati": { "impostazioni": {"id":"impostazioni","quotaTipo":"euro","quotaCentesimi":40000}, "movimenti": [ {"id":"s1","data":"2026-11-30","centesimi":260000,"tipo":"stipendio","conto":"bper","fonte":"busta","meseAssegnato":"2026-12","chiave":"2026-11 Novembre.pdf"},
+    {"id":"t1","data":"2026-12-01","centesimi":-50000,"tipo":"spostamento","conto":"bper"},
+    {"id":"t2","data":"2026-12-06","centesimi":10000,"tipo":"spostamento","conto":"bper"} ] },
+  "atteso": { "spostati": 50000, "rientrati": 10000, "messiDaParte": 40000, "spese": 0, "tiRestano": 220000 } }
