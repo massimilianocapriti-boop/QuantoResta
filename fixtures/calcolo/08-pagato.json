@@ -1,0 +1,5 @@
+{ "nome": "Bolletta già pagata: non è più da pagare",
+  "oggi": "2026-12-08", "mese": "2026-12",
+  "dati": { "impostazioni": {"id":"impostazioni","quotaTipo":"euro","quotaCentesimi":40000}, "ricorrenti": [ {"id":"luce","nome":"Luce","categoria":"bollette","centesimi":38000,"frequenzaMesi":1,"inizio":"2026-10-20","testo":"ENEL","tolleranzaPercento":20} ], "movimenti": [ {"id":"s1","data":"2026-11-30","centesimi":260000,"tipo":"stipendio","conto":"bper","fonte":"busta","meseAssegnato":"2026-12","chiave":"2026-11 Novembre.pdf"},
+    {"id":"m1","data":"2026-12-07","centesimi":-37000,"tipo":"spesa","conto":"bper","categoria":"bollette","ricorrente":"luce","scadenza":"2026-12-20"} ] },
+  "atteso": { "daPagare": 0, "spese": 37000 } }

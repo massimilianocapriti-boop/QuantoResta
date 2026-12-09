@@ -1,0 +1,6 @@
+{ "nome": "Busta non ancora arrivata: stima con il mese prima, senza tredicesima",
+  "oggi": "2026-12-08", "mese": "2026-12",
+  "dati": { "impostazioni": {"id":"impostazioni","quotaTipo":"euro","quotaCentesimi":0}, "movimenti": [
+    {"id":"s1","data":"2026-10-30","centesimi":255000,"tipo":"stipendio","conto":"bper","fonte":"busta","meseAssegnato":"2026-11","chiave":"2026-10 Ottobre.pdf"},
+    {"id":"s2","data":"2026-11-19","centesimi":198700,"tipo":"stipendio","conto":"bper","fonte":"busta","meseAssegnato":"2026-11","chiave":"2026-11 Novembre - tredicesima.pdf"} ] },
+  "atteso": { "entrate": 255000, "entrateStimate": true } }

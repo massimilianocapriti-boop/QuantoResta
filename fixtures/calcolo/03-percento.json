@@ -1,0 +1,4 @@
+{ "nome": "Quota in percentuale delle entrate",
+  "oggi": "2026-12-08", "mese": "2026-12",
+  "dati": { "impostazioni": {"id":"impostazioni","quotaTipo":"percento","quotaPercento":10}, "movimenti": [ {"id":"s1","data":"2026-11-30","centesimi":260000,"tipo":"stipendio","conto":"bper","fonte":"busta","meseAssegnato":"2026-12","chiave":"2026-11 Novembre.pdf"} ] },
+  "atteso": { "quota": 26000, "messiDaParte": 26000, "tiRestano": 234000 } }

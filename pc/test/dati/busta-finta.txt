@@ -1,0 +1,19 @@
+                       Periodo Retribuzione         Cod.Azi.         Cod.Fiscale Azienda       Denominazione
+                        NOVEMBRE 2026                  00000          00000000000            AZIENDA FINTA S.P.A.
+
+         Tot. Competenze Mese            Trattenute Mese          Trattenute su Netto Mese              Arrotond. Precedente
+                                                                                             Accredito                                    Netto a pagare
+
+IBAN-FINTO                                         BANCA FINTA
+
+                                                                                                                                          Valuta
+
+2026-11-27 09:15
+         Periodo Retribuzione            Cod.Azi.         Cod.Fiscale Azienda        Denominazione
+         Tot. Competenze Mese            Trattenute Mese          Trattenute su Netto Mese           Arrotond. Precedente
+                  3.912,40                         0,03                         0,47                             3.912,40
+                                                                                          Accredito                                    Netto a pagare
+
+IBAN-FINTO                                         BANCA FINTA                                                                               2.468,00
+
+                                                                                                                                       Valuta       27-11-2026

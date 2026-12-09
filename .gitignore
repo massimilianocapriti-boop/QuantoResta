@@ -3,3 +3,4 @@ pc/test/bin/
 *.tmp
 /file-prova/
 .superpowers/
+pc/app/Versione.cs
