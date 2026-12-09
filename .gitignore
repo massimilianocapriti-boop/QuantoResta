@@ -1,0 +1,5 @@
+pc/bin/
+pc/test/bin/
+*.tmp
+/file-prova/
+.superpowers/
