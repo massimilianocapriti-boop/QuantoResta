@@ -63,6 +63,16 @@ final class ArchivioTests: XCTestCase {
         XCTAssertEqual(ancora, .giaVisto)
     }
 
+    func testTogliVoce() async {
+        let a = Archivio(file: file)
+        _ = await a.aggiungiSMS(testo: "Ciao", ricevuto: orologio())
+        _ = await a.aggiungiSMS(testo: "Buongiorno", ricevuto: orologio())
+        let voci = await a.daControllare()
+        await a.togliVoce(id: voci[0].id)
+        let restano = await Archivio(file: file).daControllare()
+        XCTAssertEqual(restano.map { $0.testo }, ["Buongiorno"])
+    }
+
     func testConfermataEsceDallaCoda() async {
         let a = Archivio(file: file)
         await a.aggiungi(spesa("a"))
