@@ -25,12 +25,12 @@ enum FotoProva {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("foto-prova.json")
         try? FileManager.default.removeItem(at: file)
         let ora = adesso
-        return Negozio(archivio: Archivio(file: file, adesso: { ora }), adesso: { ora })
+        return Negozio(archivio: Archivio(file: file, adesso: { ora }), conPortachiavi: false, adesso: { ora })
     }
 
     @MainActor
     static func prepara(_ n: Negozio) async {
-        guard scheda != nil else { return }
+        guard scheda != nil, scheda != "collega" else { return }
         let a = n.archivio
         await a.salvaRiepilogo(riepilogo)
         for m in locali { await a.aggiungi(m) }

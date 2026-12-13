@@ -5,51 +5,75 @@ import QuantoRestaCore
 struct MeseView: View {
     @EnvironmentObject var negozio: Negozio
     @State private var nuovaSpesa = MeseView.apriNuovaSpesa
+    @State private var collega = MeseView.apriCollega
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    if let testo = negozio.testoAvviso { avviso(testo) }
-                    if let r = negozio.riepilogo, let s = negozio.stima {
-                        if s.meseVecchio { avviso(Mesi.avvisoMeseVecchio(r.mese.mese)) }
-                        tiRestano(s)
-                        Riquadro {
-                            RigaCifra(nome: "Già spesi", centesimi: -s.spese)
-                            RigaCifra(nome: "Ancora da pagare", centesimi: -r.mese.daPagare)
-                            RigaCifra(nome: "Messi da parte", centesimi: -r.mese.messiDaParte)
+                if negozio.collegamento == nil && negozio.riepilogo == nil {
+                    primoAvvio.padding()
+                } else {
+                    VStack(alignment: .leading, spacing: 16) {
+                        if let testo = negozio.testoAvviso { avviso(testo) }
+                        if let r = negozio.riepilogo, let s = negozio.stima {
+                            if s.meseVecchio { avviso(Mesi.avvisoMeseVecchio(r.mese.mese)) }
+                            tiRestano(s)
+                            Riquadro {
+                                RigaCifra(nome: "Già spesi", centesimi: -s.spese)
+                                RigaCifra(nome: "Ancora da pagare", centesimi: -r.mese.daPagare)
+                                RigaCifra(nome: "Messi da parte", centesimi: -r.mese.messiDaParte)
+                            }
+                            if r.saldi.qualcunoSeguito { conti(s) }
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(Formato.aggiornato(r.ora, adesso: negozio.adesso()))
+                                if s.daMandare > 0 { Text(Formato.stima(s.daMandare)).foregroundStyle(Tema.arancio) }
+                            }
+                            .font(.footnote)
+                            .foregroundStyle(Tema.testo2)
+                        } else {
+                            Riquadro {
+                                Text("Ancora nessun dato dal PC").font(.headline)
+                                Text("Il PC è collegato: il riepilogo del mese arriva appena il telefono lo raggiunge sul Wi-Fi di casa. Intanto puoi già segnare le spese.")
+                                    .foregroundStyle(Tema.testo2)
+                                if let s = negozio.stima, s.daMandare > 0 { Text(Formato.stima(s.daMandare)).font(.footnote) }
+                            }
                         }
-                        if r.saldi.qualcunoSeguito { conti(s) }
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(Formato.aggiornato(r.ora, adesso: negozio.adesso()))
-                            if s.daMandare > 0 { Text(Formato.stima(s.daMandare)).foregroundStyle(Tema.arancio) }
+                        Button { nuovaSpesa = true } label: {
+                            Label("Spesa", systemImage: "plus")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 14)
+                                .foregroundStyle(Tema.suPrimario)
+                                .background(Tema.primario, in: RoundedRectangle(cornerRadius: 12))
                         }
-                        .font(.footnote)
-                        .foregroundStyle(Tema.testo2)
-                    } else {
-                        Riquadro {
-                            Text("Ancora nessun dato dal PC").font(.headline)
-                            Text("Collega il PC in Impostazioni: qui vedrai quanto ti resta fino a fine mese. Intanto puoi già segnare le spese.")
-                                .foregroundStyle(Tema.testo2)
-                            if let s = negozio.stima, s.daMandare > 0 { Text(Formato.stima(s.daMandare)).font(.footnote) }
-                        }
+                        .accessibilityLabel("Nuova spesa")
                     }
-                    Button { nuovaSpesa = true } label: {
-                        Label("Spesa", systemImage: "plus")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
-                            .foregroundStyle(Tema.suPrimario)
-                            .background(Tema.primario, in: RoundedRectangle(cornerRadius: 12))
-                    }
-                    .accessibilityLabel("Nuova spesa")
+                    .padding()
                 }
-                .padding()
             }
             .background(Tema.fondo)
             .navigationTitle(negozio.riepilogo.map { Mesi.esteso($0.mese.mese) } ?? "Quanto Resta")
-            .refreshable { await negozio.aggiorna() }
+            .refreshable { await negozio.sincronizza() }
             .sheet(isPresented: $nuovaSpesa) { NuovaSpesaView(originale: nil) }
+            .sheet(isPresented: $collega) { CollegaView() }
+        }
+    }
+
+    /// Il primo avvio, senza PC: solo "Collega il PC".
+    var primoAvvio: some View {
+        Riquadro {
+            Text("Collega il PC").font(.title2.bold())
+            Text("Quanto Resta sull'iPhone lavora insieme al programma sul PC: le spese che segni qui passano al PC quando sei sul Wi-Fi di casa, e il PC ti manda quanto ti resta fino a fine mese.")
+                .foregroundStyle(Tema.testo2)
+                .fixedSize(horizontal: false, vertical: true)
+            Button { collega = true } label: {
+                Text("Collega il PC")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                    .foregroundStyle(Tema.suPrimario)
+                    .background(Tema.primario, in: RoundedRectangle(cornerRadius: 12))
+            }
         }
     }
 
@@ -90,6 +114,14 @@ struct MeseView: View {
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Tema.superficie, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    static var apriCollega: Bool {
+        #if DEBUG
+        return FotoProva.scheda == "collega"
+        #else
+        return false
+        #endif
     }
 
     static var apriNuovaSpesa: Bool {

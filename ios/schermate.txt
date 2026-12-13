@@ -4,3 +4,5 @@
 04-spese-scuro|spese|dark
 05-nuova-spesa|nuova|light
 06-nuova-spesa-scuro|nuova|dark
+07-collega|collega|light
+08-collega-scuro|collega|dark

@@ -48,6 +48,16 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         ITSAppUsesNonExemptEncryption: false
+        NSLocalNetworkUsageDescription: Per passare le spese al PC di casa
+        NSBonjourServices:
+          - _quantoresta._tcp
+        NSCameraUsageDescription: Per leggere il codice del PC
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        BGTaskSchedulerPermittedIdentifiers:
+          - $(APP_BUNDLE_ID).sincronizza
+        UIBackgroundModes:
+          - fetch
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)

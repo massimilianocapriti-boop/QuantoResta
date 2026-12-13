@@ -35,7 +35,7 @@ struct SpeseView: View {
             .scrollContentBackground(.hidden)
             .background(Tema.fondo)
             .navigationTitle("Spese")
-            .refreshable { await negozio.aggiorna() }
+            .refreshable { await negozio.sincronizza() }
             .sheet(item: $daModificare) { m in NuovaSpesaView(originale: m) }
         }
     }

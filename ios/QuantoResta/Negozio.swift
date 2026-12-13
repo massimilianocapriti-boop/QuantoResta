@@ -39,13 +39,53 @@ final class Negozio: ObservableObject {
     @Published private(set) var coda: [Movimento] = []
     @Published private(set) var voci: [Voce] = []
     @Published var stato: Stato = .maiCollegato
+    /// Il PC collegato (dal portachiavi), oppure nil.
+    @Published private(set) var collegamento: DatiCollegamento?
+    /// L'ultima volta che il PC ha risposto.
+    @Published private(set) var ultimoContatto: Date?
 
     let archivio: Archivio
     let adesso: () -> Date
+    private(set) lazy var sincronizzazione = Sincronizzazione(negozio: self)
 
-    init(archivio: Archivio, adesso: @escaping () -> Date = { Date() }) {
+    static let chiaveUltimoContatto = "ultimoContattoPC"
+
+    /// `conPortachiavi` è falso solo per le foto di prova: niente PC, niente rete.
+    init(archivio: Archivio, conPortachiavi: Bool = true, adesso: @escaping () -> Date = { Date() }) {
         self.archivio = archivio
         self.adesso = adesso
+        if conPortachiavi {
+            collegamento = Portachiavi.leggi()
+            let t = UserDefaults.standard.double(forKey: Negozio.chiaveUltimoContatto)
+            ultimoContatto = t > 0 ? Date(timeIntervalSince1970: t) : nil
+            stato = collegamento == nil ? .maiCollegato : .collegato
+        }
+    }
+
+    // MARK: il PC
+
+    func sincronizza() async { await sincronizzazione.adesso() }
+
+    func collega(_ d: DatiCollegamento) async {
+        Portachiavi.salva(d)
+        UserDefaults.standard.removeObject(forKey: Sincronizzazione.chiaveUltimoIndirizzo)
+        collegamento = d
+        stato = .collegato
+        await sincronizza()
+    }
+
+    /// Toglie il collegamento; le spese non ancora passate restano sul telefono.
+    func scollega() {
+        Portachiavi.cancella()
+        UserDefaults.standard.removeObject(forKey: Sincronizzazione.chiaveUltimoIndirizzo)
+        collegamento = nil
+        stato = .maiCollegato
+    }
+
+    func contatto(_ d: Date) {
+        ultimoContatto = d
+        UserDefaults.standard.set(d.timeIntervalSince1970, forKey: Negozio.chiaveUltimoContatto)
+        stato = .collegato
     }
 
     var oggi: String { Formato.giorno(adesso()) }
@@ -69,16 +109,19 @@ final class Negozio: ObservableObject {
     func aggiungi(_ m: Movimento) async {
         await archivio.aggiungi(m)
         await aggiorna()
+        sincronizzazione.traPoco()
     }
 
     func modifica(_ m: Movimento) async {
         await archivio.modifica(m)
         await aggiorna()
+        sincronizzazione.traPoco()
     }
 
     func elimina(id: String) async {
         await archivio.elimina(id: id)
         await aggiorna()
+        sincronizzazione.traPoco()
     }
 
     func togliVoce(id: String) async {
