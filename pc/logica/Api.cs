@@ -19,11 +19,16 @@ namespace QuantoResta
         public ErroreApi(int codice, string messaggio) : base(messaggio) { Codice = codice; }
     }
 
-    public static class Api
+    public static partial class Api
     {
         static readonly int[] Frequenze = { 1, 2, 3, 6, 12 };
 
         public static Risposta Gestisci(Archivio a, string metodo, string percorso, string corpo, DateTime adesso)
+        {
+            return Gestisci(a, new Quotazioni(), metodo, percorso, corpo, adesso);
+        }
+
+        public static Risposta Gestisci(Archivio a, Quotazioni quotazioni, string metodo, string percorso, string corpo, DateTime adesso)
         {
             try
             {
@@ -35,7 +40,7 @@ namespace QuantoResta
                 string oggi = Giorni.Data(adesso.Date);
                 var parti = percorso.Trim('/').Split('/');
                 if (parti.Length < 2 || parti[0] != "api") throw new ErroreApi(404, "Pagina sconosciuta");
-                return Ok(Instrada(a, metodo, parti, query, corpo, ms, oggi));
+                return Ok(Instrada(a, quotazioni, metodo, parti, query, corpo, ms, oggi, adesso));
             }
             catch (ErroreApi e) { return Errore(e.Codice, e.Message); }
             catch (ArgumentException e) { return Errore(400, "Dati non validi: " + e.Message); }
@@ -44,7 +49,7 @@ namespace QuantoResta
             catch (KeyNotFoundException e) { return Errore(404, e.Message); }
         }
 
-        static object Instrada(Archivio a, string metodo, string[] p, Dictionary<string, string> query, string corpo, long ms, string oggi)
+        static object Instrada(Archivio a, Quotazioni q, string metodo, string[] p, Dictionary<string, string> query, string corpo, long ms, string oggi, DateTime adesso)
         {
             var d = a.Dati;
             string risorsa = p[1];
@@ -75,7 +80,7 @@ namespace QuantoResta
                 case "movimenti DELETE id": a.Elimina("movimenti", id, ms); return new Dictionary<string, object>();
                 case "movimenti POST ripristina": a.Ripristina("movimenti", id, ms); return a.Trova("movimenti", id);
 
-                case "categorie GET -": return d.categorie.Where(c => !c.eliminato).OrderBy(c => c.ordine).ToList();
+                case "categorie GET -": return d.categorie.Where(c => !c.eliminato).OrderBy(c => c.ordine).Select(c => ConFissa(d, c)).ToList();
                 case "categorie POST -": return SalvaCategoria(a, corpo, ms);
                 case "categorie DELETE id": return EliminaCategoria(a, id, ms);
 
@@ -92,7 +97,19 @@ namespace QuantoResta
 
                 case "impostazioni GET -": return d.impostazioni;
                 case "impostazioni POST -": return SalvaImpostazioni(a, corpo, ms);
+
+                case "saldi GET -": return ElencoSaldi(d, query, oggi);
+                case "saldi POST id":
+                    if (id == "partenza") return PartenzaSaldi(a, corpo, ms, oggi);
+                    if (id == "allinea") return AllineaSaldo(a, corpo, ms, oggi);
+                    throw new ErroreApi(404, "Pagina sconosciuta");
+
+                case "copie POST id":
+                    if (id == "ripristina") return RipristinaCopia(a, corpo, adesso);
+                    throw new ErroreApi(404, "Pagina sconosciuta");
             }
+            object altra;
+            if (InstradaRisparmi(a, q, metodo, risorsa, id, azione, corpo, ms, oggi, adesso, out altra)) return altra;
             throw new ErroreApi(404, "Pagina sconosciuta");
         }
 
@@ -126,12 +143,19 @@ namespace QuantoResta
             bool serveP = m.tipo == "carico" || m.tipo == "portafoglio";
             if (serveP && !Elenchi.Portafogli.Contains(m.portafoglio)) throw new ErroreApi(400, "Manca il portafoglio (contanti o Satispay)");
             if (!serveP) m.portafoglio = null;
+            // Il giroconto sposta soldi tra due conti dell'utente (per esempio l'addebito della carta sul conto).
+            if (m.tipo != "giroconto" || string.IsNullOrEmpty(m.altroConto)) m.altroConto = null;
+            else if (!Elenchi.Conti.Contains(m.altroConto)) throw new ErroreApi(400, "Conto non valido");
+            else if (m.altroConto == m.conto) throw new ErroreApi(400, "Scegli due conti diversi");
             if (string.IsNullOrEmpty(m.fonte)) m.fonte = "manuale";
             if (!Elenchi.Fonti.Contains(m.fonte)) throw new ErroreApi(400, "Fonte non valida");
             if (string.IsNullOrEmpty(m.id)) m.id = "m-" + Guid.NewGuid().ToString("N");
             if (m.tipo == "stipendio" && !Giorni.MeseValido(m.meseAssegnato)) m.meseAssegnato = BustePaga.MeseAssegnato(m.data);
 
             var d = a.Dati;
+            // Solo uno spostamento può andare a un risparmio (versamento) o tornarne (riscatto).
+            if (m.tipo != "spostamento" || string.IsNullOrEmpty(m.risparmio)) m.risparmio = null;
+            else if (!d.risparmi.Any(x => x.id == m.risparmio && !x.eliminato)) throw new ErroreApi(400, "Risparmio sconosciuto");
             if (m.categoria == null && (m.tipo == "spesa" || m.tipo == "portafoglio"))
                 m.categoria = Suggerisci(d, m.descrizione);
             if (m.categoria != null && !CategoriaEsiste(d, m.categoria)) throw new ErroreApi(400, "Categoria sconosciuta");
@@ -179,6 +203,7 @@ namespace QuantoResta
             if (esistente != null)
             {
                 c.sistema = esistente.sistema;
+                if (c.fissa == null) c.fissa = esistente.fissa;
             }
             else
             {
@@ -190,8 +215,19 @@ namespace QuantoResta
                 c.id = id;
                 c.ordine = d.categorie.Count == 0 ? 0 : d.categorie.Max(x => x.ordine) + 1;
             }
+            if (c.sistema) c.fissa = false;
             a.Salva(c, ms);
-            return c;
+            return ConFissa(d, c);
+        }
+
+        /// <summary>Copia della categoria con "fissa" già deciso (anche quando l'utente non l'ha mai scelto).</summary>
+        static Categoria ConFissa(Dati d, Categoria c)
+        {
+            return new Categoria
+            {
+                id = c.id, nome = c.nome, ordine = c.ordine, sistema = c.sistema, fissa = Categorie.Fissa(d, c.id),
+                modificato = c.modificato, dispositivo = c.dispositivo, eliminato = c.eliminato, seq = c.seq
+            };
         }
 
         static object EliminaCategoria(Archivio a, string id, long ms)
@@ -298,11 +334,12 @@ namespace QuantoResta
             string prefisso = anno.ToString("0000") + "-";
             var categorie = Calcolo.VociSpesa(d)
                 .Where(v => v.inCategorie && v.data.StartsWith(prefisso, StringComparison.Ordinal))
-                .GroupBy(v => v.categoria)
+                .GroupBy(v => new { v.categoria, v.fissa })
                 .Select(g => new Dictionary<string, object>
                 {
-                    { "categoria", g.Key },
-                    { "nome", NomeCategoria(d, g.Key) },
+                    { "categoria", g.Key.categoria },
+                    { "nome", NomeCategoria(d, g.Key.categoria) },
+                    { "fissa", g.Key.fissa },
                     { "speso", g.Sum(v => v.importo) }
                 })
                 .Where(x => (long)x["speso"] != 0)

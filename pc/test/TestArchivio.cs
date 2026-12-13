@@ -131,5 +131,49 @@ namespace QuantoResta.Test
             b.Carica();
             T.Uguale(40000L, b.Dati.impostazioni.quotaCentesimi, "quota salvata");
         }
+
+        public static void TestSalvaERileggeIRisparmi()
+        {
+            string f;
+            var a = Nuovo(out f);
+            a.Salva(new Risparmio { id = "ris-1", nome = "Fondo di prova", tipo = "fondo", modo = "quote", paginaQuota = "https://esempio.it/quote" }, 1000);
+            a.Salva(new ValoreRisparmio { id = "vr-1", risparmio = "ris-1", data = "2026-06-30", quote = 12.345678m, versato = 100000 }, 1001);
+            a.Salva(new Titolo { id = "tit-1", sigla = "AAA", nome = "Azienda Prova" }, 1002);
+            a.Salva(new Operazione { id = "op-1", titolo = "tit-1", data = "2026-06-01", quantita = 0.5m, centesimi = -5000 }, 1003);
+            a.Salva(new ContributoBusta { id = "cb-1", risparmio = "ris-1", mese = "2026-07", busta = "2026-07 Luglio.pdf", lavoratore = 8000, azienda = 3000, tfr = 15025 }, 1004);
+            var b = new Archivio(f);
+            b.Carica();
+            T.Uguale(1, b.Dati.risparmi.Count, "risparmi");
+            T.Uguale(1, b.Dati.valoriRisparmio.Count, "valori");
+            T.Uguale(1, b.Dati.titoli.Count, "titoli");
+            T.Uguale(1, b.Dati.operazioni.Count, "operazioni");
+            T.Uguale(1, b.Dati.contributiBusta.Count, "contributi");
+            T.Uguale(12.345678m, b.Dati.valoriRisparmio[0].quote, "quote con 6 decimali");
+            T.Vero(b.Dati.valoriRisparmio[0].valore == null, "valore resta vuoto");
+            T.Uguale(0.5m, b.Dati.operazioni[0].quantita, "mezza azione");
+            T.Uguale(15025L, b.Dati.contributiBusta[0].tfr, "tfr");
+        }
+
+        public static void TestDatiVecchiSenzaListeNuove()
+        {
+            string f = Path.Combine(T.CartellaTemporanea(), "dati.json");
+            File.WriteAllText(f, "{\"versione\":1,\"dispositivo\":\"pc-x\",\"seq\":0,\"movimenti\":[],\"categorie\":[],\"regole\":[],\"ricorrenti\":[]}");
+            var a = new Archivio(f);
+            a.Carica();
+            T.Vero(a.Dati.risparmi != null && a.Dati.valoriRisparmio != null && a.Dati.contributiBusta != null
+                && a.Dati.titoli != null && a.Dati.operazioni != null, "liste nuove non null");
+            T.Uguale(0, a.Dati.risparmi.Count, "nessun risparmio");
+        }
+
+        public static void TestEliminaERipristinaUnTitolo()
+        {
+            string f;
+            var a = Nuovo(out f);
+            a.Salva(new Titolo { id = "tit-1", sigla = "AAA", nome = "Azienda Prova" }, 1000);
+            a.Elimina("titoli", "tit-1", 2000);
+            T.Vero(a.Trova("titoli", "tit-1").eliminato, "eliminato");
+            a.Ripristina("titoli", "tit-1", 3000);
+            T.Vero(!a.Trova("titoli", "tit-1").eliminato, "ripristinato");
+        }
     }
 }

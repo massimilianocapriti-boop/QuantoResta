@@ -232,5 +232,43 @@ namespace QuantoResta.Test
             T.Uguale("2026-12-10", m["scadenza"], "riconosciuta");
             T.Uguale(0L, DaPagare(a), "non resta da pagare");
         }
+
+        // Spese fisse (progetto 2026-12-10)
+        static Dictionary<string, object> Categoria(Archivio a, string id)
+        {
+            return Lista(Chiama(a, "GET", "/api/categorie", null)).Cast<Dictionary<string, object>>().Single(c => (string)c["id"] == id);
+        }
+
+        public static void TestCategorieFisseIniziali()
+        {
+            var a = Nuovo();
+            T.Uguale(true, Categoria(a, "bollette")["fissa"], "bollette fisse");
+            T.Uguale(true, Categoria(a, "abbonamenti")["fissa"], "abbonamenti fissi");
+            T.Uguale(false, Categoria(a, "casa")["fissa"], "casa di tutti i giorni");
+            T.Uguale(false, Categoria(a, "senza-categoria")["fissa"], "da sistemare mai fissa");
+        }
+
+        public static void TestSpuntaFissaSiSalva()
+        {
+            var a = Nuovo();
+            T.Uguale(200, Chiama(a, "POST", "/api/categorie", "{\"id\":\"casa\",\"nome\":\"Casa\",\"fissa\":true}").codice, "salva la spunta");
+            T.Uguale(true, Categoria(a, "casa")["fissa"], "casa ora fissa");
+            Chiama(a, "POST", "/api/movimenti", "{\"data\":\"2026-12-05\",\"centesimi\":-7000,\"descrizione\":\"Condominio\",\"tipo\":\"spesa\",\"conto\":\"bper\",\"categoria\":\"casa\"}");
+            var mese = Oggetto(Chiama(a, "GET", "/api/mese?m=2026-12", null));
+            T.Uguale(7000, mese["speseFisse"], "la spesa in casa è fissa");
+            T.Uguale(200, Chiama(a, "POST", "/api/categorie", "{\"id\":\"senza-categoria\",\"nome\":\"Da sistemare\",\"fissa\":true}").codice, "salva il nome");
+            T.Uguale(false, Categoria(a, "senza-categoria")["fissa"], "una categoria di sistema non diventa fissa");
+        }
+
+        public static void TestAnnoCategorieConFissa()
+        {
+            var a = Nuovo();
+            Chiama(a, "POST", "/api/movimenti", "{\"data\":\"2026-12-05\",\"centesimi\":-6000,\"descrizione\":\"Luce\",\"tipo\":\"spesa\",\"conto\":\"bper\",\"categoria\":\"bollette\"}");
+            var anno = Oggetto(Chiama(a, "GET", "/api/anno?a=2026", null));
+            var cat = ((object[])anno["categorie"]).Cast<Dictionary<string, object>>().Single(c => (string)c["categoria"] == "bollette");
+            T.Uguale(true, cat["fissa"], "bollette fisse nell'anno");
+            var dic = ((object[])anno["mesi"]).Cast<Dictionary<string, object>>().Last();
+            T.Uguale(6000, dic["speseFisse"], "dicembre: fisse");
+        }
     }
 }

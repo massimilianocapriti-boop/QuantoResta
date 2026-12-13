@@ -6,7 +6,7 @@ cd /d "%~dp0"
 set CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe
 if not exist "%CSC%" set CSC=%WINDIR%\Microsoft.NET\Framework\v4.0.30319\csc.exe
 if not exist bin mkdir bin
-"%CSC%" /nologo /target:exe /optimize- /debug+ /out:bin\Test.exe /r:System.Web.Extensions.dll ..\logica\*.cs *.cs
+"%CSC%" /nologo /target:exe /optimize- /debug+ /out:bin\Test.exe /r:System.Web.Extensions.dll /r:System.Security.dll ..\logica\*.cs *.cs
 if errorlevel 1 (echo Compilazione dei test non riuscita. & exit /b 1)
 bin\Test.exe "%~dp0..\..\fixtures\calcolo"
 exit /b %errorlevel%

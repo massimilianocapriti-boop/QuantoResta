@@ -136,12 +136,16 @@ namespace QuantoResta.App
         const string TipoJson = "application/json; charset=utf-8";
         const string TipoTesto = "text/plain; charset=utf-8";
 
-        static void Invia(Stream s, int codice, string tipo, string testo)
+        static void Invia(Stream s, int codice, string tipo, string testo) { Invia(s, codice, tipo, testo, null); }
+
+        static void Invia(Stream s, int codice, string tipo, string testo, string intestazione)
         {
             byte[] dati = new UTF8Encoding(false).GetBytes(testo ?? "");
-            string motivo = codice == 200 ? "OK" : codice == 400 ? "Bad Request" : codice == 403 ? "Forbidden"
-                : codice == 404 ? "Not Found" : codice == 409 ? "Conflict" : "Internal Server Error";
+            string motivo = codice == 200 ? "OK" : codice == 400 ? "Bad Request" : codice == 401 ? "Unauthorized" : codice == 403 ? "Forbidden"
+                : codice == 404 ? "Not Found" : codice == 409 ? "Conflict" : codice == 429 ? "Too Many Requests" : codice == 502 ? "Bad Gateway"
+                : codice == 503 ? "Service Unavailable" : "Internal Server Error";
             string testa = "HTTP/1.1 " + codice + " " + motivo + "\r\n"
+                + (intestazione != null ? intestazione + "\r\n" : "")
                 + "Content-Type: " + tipo + "\r\n"
                 + "Content-Length: " + dati.Length + "\r\n"
                 + "Cache-Control: no-store\r\n"
@@ -199,8 +203,22 @@ namespace QuantoResta.App
             if (h.TryGetValue("Origin", out org) && org != origine && org != "http://localhost:" + Program.Porta)
             { Invia(s, 403, TipoTesto, "Accesso negato."); return; }
 
+            // Il codice di sblocco: senza la sessione (cookie qr-sessione) nessuna cifra esce da qui.
+            string token = Cookie(h, "qr-sessione");
+            string testoCorpo = new UTF8Encoding(false).GetString(corpo);
+            if (solo == "/api/codice" || solo.StartsWith("/api/codice/", StringComparison.Ordinal))
+            {
+                string nuovo;
+                var rc = Program.Sicurezza.GestisciCodice(metodo, percorso, testoCorpo, token, DateTime.Now, out nuovo);
+                string cookie = nuovo == null ? null
+                    : "Set-Cookie: qr-sessione=" + nuovo + "; Path=/; HttpOnly; SameSite=Strict" + (nuovo.Length == 0 ? "; Max-Age=0" : "");
+                Invia(s, rc.codice, TipoJson, rc.json, cookie);
+                return;
+            }
             if (metodo == "GET" && solo == "/api/apri") { Finestra.Apri(); Invia(s, 200, TipoJson, "{}"); return; }
-            if (metodo == "GET" && solo == "/api/stato") { Invia(s, 200, TipoJson, Stato()); return; }
+            if (metodo == "GET" && solo == "/api/stato") { Invia(s, 200, TipoJson, Stato(token)); return; }
+            var negato = Program.Sicurezza.Controlla(metodo, percorso, testoCorpo, token, DateTime.Now);
+            if (negato != null) { Invia(s, negato.codice, TipoJson, negato.json); return; }
             if (metodo == "POST" && solo == "/api/aggiorna")
             {
                 string errore = Aggiornamento.Avvia();
@@ -210,13 +228,58 @@ namespace QuantoResta.App
                 return;
             }
 
+            if (metodo == "GET" && solo == "/api/titoli/cerca") { CercaTitoli(s, percorso); return; }
+            if (metodo == "POST" && solo == "/api/quotazioni/aggiorna")
+            {
+                int n = Program.AggiornaMercato(true);
+                Invia(s, 200, TipoJson, Json.Scrivi(new Dictionary<string, object> { { "aggiornati", n } }));
+                return;
+            }
+
             Risposta r;
-            string testoCorpo = new UTF8Encoding(false).GetString(corpo);
-            lock (Program.Blocco) r = Api.Gestisci(Program.Archivio, metodo, percorso, testoCorpo, DateTime.Now);
+            lock (Program.Blocco) r = Api.Gestisci(Program.Archivio, Program.Quotazioni, metodo, percorso, testoCorpo, DateTime.Now);
             Invia(s, r.codice, TipoJson, r.json);
+            // Un fondo nuovo o cambiato legge subito le buste; un titolo nuovo chiede subito il prezzo.
+            if (r.codice == 200 && metodo == "POST" && solo == "/api/risparmi")
+                ThreadPool.QueueUserWorkItem(delegate { Program.LavoriPeriodici(); });
+            else if (r.codice == 200 && metodo == "POST" && solo == "/api/titoli")
+                ThreadPool.QueueUserWorkItem(delegate { Program.AggiornaMercato(false); });
         }
 
-        static string Stato()
+        /// <summary>Cerca un titolo su Yahoo: esce solo il testo scritto nella ricerca.</summary>
+        static void CercaTitoli(Stream s, string percorso)
+        {
+            string testo = "";
+            int i = percorso.IndexOf('?');
+            if (i >= 0)
+                foreach (var coppia in percorso.Substring(i + 1).Split('&'))
+                    if (coppia.StartsWith("q=", StringComparison.Ordinal))
+                        testo = Uri.UnescapeDataString(coppia.Substring(2).Replace('+', ' ')).Trim();
+            if (testo.Length == 0) { Errore(s, 400, "Scrivi il nome o la sigla da cercare"); return; }
+            if (Program.SenzaRete) { Errore(s, 503, "La ricerca non è disponibile adesso"); return; }
+            string risposta = Rete.Scarica(Mercato.UrlRicerca(testo));
+            if (risposta == null) { Errore(s, 502, "Il servizio dei prezzi non risponde"); return; }
+            Invia(s, 200, TipoJson, Json.Scrivi(Mercato.LeggiRicerca(risposta)));
+        }
+
+        static void Errore(Stream s, int codice, string messaggio)
+        {
+            Invia(s, codice, TipoJson, Json.Scrivi(new Dictionary<string, object> { { "errore", messaggio } }));
+        }
+
+        static string Cookie(Dictionary<string, string> h, string nome)
+        {
+            string c;
+            if (!h.TryGetValue("Cookie", out c)) return null;
+            foreach (var parte in c.Split(';'))
+            {
+                string p = parte.Trim();
+                if (p.StartsWith(nome + "=", StringComparison.Ordinal)) return p.Substring(nome.Length + 1);
+            }
+            return null;
+        }
+
+        static string Stato(string token)
         {
             string ultima = null;
             lock (Program.Blocco)
@@ -232,7 +295,8 @@ namespace QuantoResta.App
                 { "ultimaLetturaBuste", Program.UltimaBusta },
                 { "ultimaBusta", ultima },
                 { "ultimoBackup", Program.UltimoBackup },
-                { "fileDati", Program.Archivio.Percorso }
+                { "fileDati", Program.Archivio.Percorso },
+                { "sbloccato", Program.Sicurezza.Sbloccato(token, DateTime.Now) }
             });
         }
     }

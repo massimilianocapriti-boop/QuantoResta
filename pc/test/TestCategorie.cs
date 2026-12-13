@@ -59,10 +59,11 @@ namespace QuantoResta.Test
         public static void TestCategorieIniziali()
         {
             var c = Categorie.Iniziali();
-            T.Uguale(17, c.Count, "numero categorie");
-            T.Uguale(3, c.Count(x => x.sistema), "categorie di sistema");
+            T.Uguale(18, c.Count, "numero categorie");
+            T.Uguale(4, c.Count(x => x.sistema), "categorie di sistema");
             T.Uguale("spesa-alimentare", c[0].id, "prima categoria");
             T.Vero(c.Any(x => x.id == "contanti-da-dividere" && x.sistema), "contanti da dividere");
+            T.Vero(c.Any(x => x.id == "spese-non-segnate" && x.sistema && x.nome == "Spese non segnate"), "spese non segnate");
             T.Vero(c.All(x => !string.IsNullOrEmpty(x.nome)), "tutte con nome");
         }
 
@@ -79,7 +80,7 @@ namespace QuantoResta.Test
         {
             var a = new Archivio(Path.Combine(T.CartellaTemporanea(), "dati.json"));
             a.Carica();
-            T.Uguale(17, a.Dati.categorie.Count, "categorie nel file nuovo");
+            T.Uguale(18, a.Dati.categorie.Count, "categorie nel file nuovo");
             T.Vero(a.Dati.regole.Count >= 30, "regole nel file nuovo");
         }
     }

@@ -46,13 +46,25 @@ namespace QuantoResta
                 rovinatoDaSpostare = File.Exists(percorso);
             }
             Dati = d;
+            // Le categorie di sistema arrivate con una versione nuova (per esempio "Spese non segnate"):
+            // si aggiungono in memoria e si salvano con la prossima modifica.
+            long ora = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
+            foreach (var c in Categorie.Iniziali().Where(x => x.sistema))
+                if (!Dati.categorie.Any(x => x.id == c.id)) { c.ordine = Dati.categorie.Count; Timbra(c, ora); Dati.categorie.Add(c); }
         }
 
         static Dati Prova(string file)
         {
+            try { return Leggi(File.ReadAllText(file)); }
+            catch (Exception) { return null; }
+        }
+
+        /// <summary>I dati di un json, o null se non sono dati di Quanto Resta.</summary>
+        public static Dati Leggi(string json)
+        {
             try
             {
-                var d = Json.Leggi<Dati>(File.ReadAllText(file));
+                var d = Json.Leggi<Dati>(json);
                 if (d == null || d.versione < 1 || string.IsNullOrEmpty(d.dispositivo)) return null;
                 d.Completa();
                 if (d.impostazioni == null) d.impostazioni = ImpostazioniNuove();
@@ -95,6 +107,11 @@ namespace QuantoResta
             else if (r is Categoria) Sostituisci(Dati.categorie, (Categoria)r);
             else if (r is Regola) Sostituisci(Dati.regole, (Regola)r);
             else if (r is Ricorrente) Sostituisci(Dati.ricorrenti, (Ricorrente)r);
+            else if (r is Risparmio) Sostituisci(Dati.risparmi, (Risparmio)r);
+            else if (r is ValoreRisparmio) Sostituisci(Dati.valoriRisparmio, (ValoreRisparmio)r);
+            else if (r is ContributoBusta) Sostituisci(Dati.contributiBusta, (ContributoBusta)r);
+            else if (r is Titolo) Sostituisci(Dati.titoli, (Titolo)r);
+            else if (r is Operazione) Sostituisci(Dati.operazioni, (Operazione)r);
             else if (r is Impostazioni) Dati.impostazioni = (Impostazioni)r;
             else throw new ArgumentException("Tipo di record sconosciuto: " + r.GetType().Name);
             Scrivi();
@@ -117,6 +134,11 @@ namespace QuantoResta
                 case "categorie": return Dati.categorie.Cast<Record>();
                 case "regole": return Dati.regole.Cast<Record>();
                 case "ricorrenti": return Dati.ricorrenti.Cast<Record>();
+                case "risparmi": return Dati.risparmi.Cast<Record>();
+                case "valori-risparmio": return Dati.valoriRisparmio.Cast<Record>();
+                case "contributi-busta": return Dati.contributiBusta.Cast<Record>();
+                case "titoli": return Dati.titoli.Cast<Record>();
+                case "operazioni": return Dati.operazioni.Cast<Record>();
                 default: throw new ArgumentException("Collezione sconosciuta: " + collezione);
             }
         }
@@ -144,6 +166,20 @@ namespace QuantoResta
         }
 
         public string JsonCompleto() { return Json.Scrivi(Dati); }
+
+        /// <summary>Mette al posto dei dati quelli di una copia. Il file di adesso resta accanto: ne restituisce il percorso.</summary>
+        public string SostituisciTutto(Dati d, DateTime adesso)
+        {
+            string cartella = Path.GetDirectoryName(Path.GetFullPath(percorso));
+            string base_ = Path.GetFileNameWithoutExtension(percorso) + ".prima-del-ripristino-" + adesso.ToString("yyyyMMdd-HHmmss");
+            string prima = Path.Combine(cartella, base_ + ".json");
+            for (int n = 2; File.Exists(prima); n++) prima = Path.Combine(cartella, base_ + "-" + n + ".json");
+            if (File.Exists(percorso)) File.Copy(percorso, prima);
+            else File.WriteAllText(prima, JsonCompleto(), new System.Text.UTF8Encoding(false));
+            Dati = d;
+            Scrivi();
+            return prima;
+        }
 
         void Scrivi()
         {

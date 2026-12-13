@@ -41,10 +41,24 @@ namespace QuantoResta.Test
                 {
                     foreach (var c in (Dictionary<string, object>)kv.Value)
                     {
-                        var voce = r.categorie.FirstOrDefault(x => x.categoria == c.Key);
+                        // "casa|variabile": quello dopo la barra è solo un'etichetta, serve quando una categoria compare in due gruppi.
+                        string id = c.Key.Split('|')[0];
+                        var campi = (Dictionary<string, object>)c.Value;
+                        var voce = r.categorie.FirstOrDefault(x => x.categoria == id
+                            && (!campi.ContainsKey("fissa") || (bool)campi["fissa"] == (bool)Proprieta(x, "fissa")));
                         if (voce == null) throw new FallimentoTest("manca la categoria " + c.Key);
                         foreach (var campo in (Dictionary<string, object>)c.Value)
                             Confronta(c.Key + "." + campo.Key, campo.Value, Proprieta(voce, campo.Key));
+                    }
+                }
+                else if (kv.Key == "saldi")
+                {
+                    // Saldo di ogni conto a fine giornata di "oggi"; null = conto non seguito.
+                    foreach (var c in (Dictionary<string, object>)kv.Value)
+                    {
+                        long? saldo = Saldi.Saldo(dati, c.Key, (string)caso["oggi"]);
+                        if (c.Value == null) { if (saldo != null) throw new FallimentoTest("saldi." + c.Key + ": atteso non seguito, ottenuto " + saldo); }
+                        else Confronta("saldi." + c.Key, c.Value, saldo.HasValue ? (object)saldo.Value : null);
                     }
                 }
                 else if (kv.Key == "categorieAssenti")

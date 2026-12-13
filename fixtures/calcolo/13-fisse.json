@@ -1,0 +1,109 @@
+{
+ "nome": "Spese fisse e di tutti i giorni: per collegamento a un pagamento o per categoria",
+ "oggi": "2026-12-10",
+ "mese": "2026-12",
+ "dati": {
+  "impostazioni": {
+   "id": "impostazioni",
+   "quotaTipo": "euro",
+   "quotaCentesimi": 0
+  },
+  "categorie": [
+   {
+    "id": "abbonamenti",
+    "nome": "Abbonamenti",
+    "ordine": 9,
+    "fissa": false
+   }
+  ],
+  "ricorrenti": [
+   {
+    "id": "cond",
+    "nome": "Condominio",
+    "categoria": "casa",
+    "centesimi": 7000,
+    "frequenzaMesi": 1,
+    "inizio": "2026-12-05"
+   }
+  ],
+  "movimenti": [
+   {
+    "id": "b1",
+    "data": "2026-12-02",
+    "centesimi": -8000,
+    "tipo": "spesa",
+    "conto": "bper",
+    "categoria": "bollette"
+   },
+   {
+    "id": "c1",
+    "data": "2026-12-05",
+    "centesimi": -7000,
+    "tipo": "spesa",
+    "conto": "bper",
+    "categoria": "casa",
+    "ricorrente": "cond",
+    "scadenza": "2026-12-05"
+   },
+   {
+    "id": "f1",
+    "data": "2026-12-06",
+    "centesimi": -3000,
+    "tipo": "spesa",
+    "conto": "bper",
+    "categoria": "casa"
+   },
+   {
+    "id": "a1",
+    "data": "2026-12-07",
+    "centesimi": -10000,
+    "tipo": "spesa",
+    "conto": "bper",
+    "categoria": "spesa-alimentare"
+   },
+   {
+    "id": "n1",
+    "data": "2026-12-08",
+    "centesimi": -1000,
+    "tipo": "spesa",
+    "conto": "nexi",
+    "categoria": "abbonamenti"
+   },
+   {
+    "id": "r1",
+    "data": "2026-12-09",
+    "centesimi": 2000,
+    "tipo": "spesa",
+    "conto": "bper",
+    "categoria": "bollette"
+   }
+  ]
+ },
+ "atteso": {
+  "spese": 27000,
+  "speseFisse": 13000,
+  "speseVariabili": 14000,
+  "categorie": {
+   "bollette": {
+    "fissa": true,
+    "speso": 6000
+   },
+   "casa": {
+    "fissa": true,
+    "speso": 7000
+   },
+   "spesa-alimentare": {
+    "fissa": false,
+    "speso": 10000
+   },
+   "abbonamenti": {
+    "fissa": false,
+    "speso": 1000
+   },
+   "casa|variabile": {
+    "fissa": false,
+    "speso": 3000
+   }
+  }
+ }
+}

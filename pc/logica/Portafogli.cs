@@ -15,13 +15,15 @@ namespace QuantoResta
         public long importo { get; set; }
         public bool inTotale { get; set; }
         public bool inCategorie { get; set; }
+        /// <summary>Spesa fissa (bollette, rate, abbonamenti…); i prelievi da dividere non lo sono mai.</summary>
+        public bool fissa { get; set; }
     }
 
     public static class Portafogli
     {
         class Residuo { public Movimento carico; public long resto; }
 
-        public static List<VoceSpesa> Voci(List<Movimento> movimenti, string portafoglio)
+        public static List<VoceSpesa> Voci(List<Movimento> movimenti, string portafoglio, Func<Movimento, bool> eFissa = null)
         {
             string daDividere = portafoglio + "-da-dividere";
             var eventi = movimenti
@@ -46,11 +48,12 @@ namespace QuantoResta
                     continue;
                 }
                 string categoria = m.categoria ?? "senza-categoria";
-                voci.Add(new VoceSpesa { data = m.data, categoria = categoria, importo = importo, inCategorie = true });
+                bool fissa = eFissa != null && eFissa(m);
+                voci.Add(new VoceSpesa { data = m.data, categoria = categoria, importo = importo, inCategorie = true, fissa = fissa });
                 if (importo <= 0)
                 {
                     // Contanti rientrati (per esempio un reso pagato in contanti): abbassano le spese.
-                    voci.Add(new VoceSpesa { data = m.data, categoria = categoria, importo = importo, inTotale = true });
+                    voci.Add(new VoceSpesa { data = m.data, categoria = categoria, importo = importo, inTotale = true, fissa = fissa });
                     continue;
                 }
                 long daCoprire = importo;
@@ -63,7 +66,7 @@ namespace QuantoResta
                 }
                 coda.RemoveAll(r => r.resto == 0);
                 if (daCoprire > 0)
-                    voci.Add(new VoceSpesa { data = m.data, categoria = categoria, importo = daCoprire, inTotale = true });
+                    voci.Add(new VoceSpesa { data = m.data, categoria = categoria, importo = daCoprire, inTotale = true, fissa = fissa });
             }
             foreach (var r in coda)
                 voci.Add(new VoceSpesa { data = r.carico.data, categoria = daDividere, importo = r.resto, inCategorie = true });

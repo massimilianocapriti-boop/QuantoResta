@@ -32,6 +32,7 @@ namespace QuantoResta
             { "senza-categoria", "Da sistemare" },
             { "contanti-da-dividere", "Contanti (da dividere)" },
             { "satispay-da-dividere", "Satispay (da dividere)" },
+            { "spese-non-segnate", "Spese non segnate" },
         };
 
         // Negozi comuni: testo (già normalizzato) → categoria.
@@ -63,6 +64,20 @@ namespace QuantoResta
         {
             "PAGAMENTO", "POS", "PAG", "ACQUISTO", "CARTA", "OPERAZIONE", "ADDEBITO", "SDD", "PRESSO"
         };
+
+        /// <summary>Categorie che all'inizio contano come spese fisse.</summary>
+        static readonly HashSet<string> FisseIniziali = new HashSet<string> { "bollette", "abbonamenti" };
+
+        /// <summary>La categoria conta come spesa fissa? Quelle di sistema mai; se l'utente non ha scelto, vale il valore iniziale.</summary>
+        public static bool Fissa(Dati d, string id)
+        {
+            if (string.IsNullOrEmpty(id)) return false;
+            for (int i = 0; i < Sistema.GetLength(0); i++) if (Sistema[i, 0] == id) return false;
+            var c = d.categorie.FirstOrDefault(x => x.id == id);
+            if (c != null && c.sistema) return false;
+            if (c != null && c.fissa.HasValue) return c.fissa.Value;
+            return FisseIniziali.Contains(id);
+        }
 
         public static List<Categoria> Iniziali()
         {
