@@ -16,7 +16,7 @@ if not exist bin\aggiornamento mkdir bin\aggiornamento
 "%CSC%" /nologo /target:winexe /optimize+ /platform:anycpu ^
   /out:bin\aggiornamento\QuantoResta.exe ^
   /win32icon:app\icona.ico ^
-  /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll ^
+  /r:System.Web.Extensions.dll /r:System.Security.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll ^
   /resource:web\pagina.html,pagina.html ^
   /resource:web\stile.css,stile.css ^
   /resource:web\formato.js,formato.js ^

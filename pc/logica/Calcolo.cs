@@ -22,6 +22,8 @@ namespace QuantoResta
         public long? solito { get; set; }
         public int? variazionePercento { get; set; }
         public bool evidenzia { get; set; }
+        /// <summary>Gruppo delle spese fisse: la stessa categoria può comparire una volta per gruppo.</summary>
+        public bool fissa { get; set; }
     }
 
     public class RisultatoMese
@@ -35,6 +37,9 @@ namespace QuantoResta
         public long rientrati { get; set; }
         public long messiDaParte { get; set; }
         public long spese { get; set; }
+        /// <summary>Parte di "spese" fatta di spese fisse; speseFisse + speseVariabili = spese.</summary>
+        public long speseFisse { get; set; }
+        public long speseVariabili { get; set; }
         public long daPagare { get; set; }
         public List<VoceDaPagare> daPagareVoci { get; set; }
         public long tiRestano { get; set; }
@@ -50,6 +55,7 @@ namespace QuantoResta
         public string mese { get; set; }
         public long entrate { get; set; }
         public long spese { get; set; }
+        public long speseFisse { get; set; }
         public long quota { get; set; }
         public long messiDaParte { get; set; }
         /// <summary>Entrate meno spese, solo per un mese chiuso e seguito; altrimenti null.</summary>
@@ -73,6 +79,13 @@ namespace QuantoResta
 
         static int Giorno(string data) { return int.Parse(data.Substring(8, 2)); }
 
+        /// <summary>Spesa fissa: collegata a un pagamento della pagina Pagamenti, o in una categoria segnata come fissa.</summary>
+        public static bool EFissa(Dati d, Movimento m)
+        {
+            if (m.tipo != "spesa" && m.tipo != "portafoglio") return false;
+            return m.ricorrente != null || QuantoResta.Categorie.Fissa(d, m.categoria);
+        }
+
         public static List<VoceSpesa> VociSpesa(Dati d)
         {
             var voci = d.movimenti.Where(m => Valido(m) && m.tipo == "spesa" && m.data != null)
@@ -82,9 +95,10 @@ namespace QuantoResta
                     categoria = m.categoria ?? "senza-categoria",
                     importo = -m.centesimi,
                     inTotale = true,
-                    inCategorie = true
+                    inCategorie = true,
+                    fissa = EFissa(d, m)
                 }).ToList();
-            foreach (var p in Elenchi.Portafogli) voci.AddRange(Portafogli.Voci(d.movimenti, p));
+            foreach (var p in Elenchi.Portafogli) voci.AddRange(Portafogli.Voci(d.movimenti, p, m => EFissa(d, m)));
             return voci;
         }
 
@@ -120,6 +134,8 @@ namespace QuantoResta
             r.messiDaParte = Math.Max(r.quota, r.spostati) - r.rientrati;
 
             r.spese = voci.Where(v => v.inTotale && NelMese(v.data, mese)).Sum(v => v.importo);
+            r.speseFisse = voci.Where(v => v.inTotale && v.fissa && NelMese(v.data, mese)).Sum(v => v.importo);
+            r.speseVariabili = r.spese - r.speseFisse;
 
             r.daPagareVoci = new List<VoceDaPagare>();
             foreach (var ric in d.ricorrenti.Where(x => !x.eliminato))
@@ -159,8 +175,9 @@ namespace QuantoResta
         static List<VoceCategoria> Categorie(Dati d, string mese, int g, List<VoceSpesa> voci)
         {
             var nelleCategorie = voci.Where(v => v.inCategorie).ToList();
+            // Chiave "F|casa" o "V|casa": la stessa categoria può stare tra le fisse e tra quelle di tutti i giorni.
             var speso = nelleCategorie.Where(v => NelMese(v.data, mese) && Giorno(v.data) <= g)
-                .GroupBy(v => v.categoria).ToDictionary(x => x.Key, x => x.Sum(v => v.importo));
+                .GroupBy(Chiave).ToDictionary(x => x.Key, x => x.Sum(v => v.importo));
 
             var mesiStoria = new List<string>();
             for (int i = 1; i <= MesiDiStoria; i++)
@@ -178,8 +195,8 @@ namespace QuantoResta
                     foreach (var v in nelleCategorie.Where(v => NelMese(v.data, m) && Giorno(v.data) <= limite))
                     {
                         long s;
-                        somme.TryGetValue(v.categoria, out s);
-                        somme[v.categoria] = s + v.importo;
+                        somme.TryGetValue(Chiave(v), out s);
+                        somme[Chiave(v)] = s + v.importo;
                     }
                 }
                 foreach (var kv in somme)
@@ -195,7 +212,8 @@ namespace QuantoResta
                 long? so = null;
                 if (mesiStoria.Count >= 2) { long x; solito.TryGetValue(id, out x); so = x; }
                 if (sp <= 0 && (so ?? 0) <= 0) continue;
-                var vc = new VoceCategoria { categoria = id, nome = NomeCategoria(d, id), speso = sp, solito = so };
+                string categoria = id.Substring(2);
+                var vc = new VoceCategoria { categoria = categoria, nome = NomeCategoria(d, categoria), speso = sp, solito = so, fissa = id[0] == 'F' };
                 if (so.HasValue && so.Value > 0)
                     vc.variazionePercento = (int)Math.Round((decimal)(sp - so.Value) * 100m / so.Value, MidpointRounding.AwayFromZero);
                 vc.evidenzia = vc.variazionePercento.HasValue && Math.Abs(sp - so.Value) >= DifferenzaMinima
@@ -204,6 +222,8 @@ namespace QuantoResta
             }
             return risultato.OrderByDescending(x => x.speso).ThenBy(x => x.nome, StringComparer.CurrentCulture).ToList();
         }
+
+        static string Chiave(VoceSpesa v) { return (v.fissa ? "F|" : "V|") + v.categoria; }
 
         static string NomeCategoria(Dati d, string id)
         {
@@ -233,6 +253,7 @@ namespace QuantoResta
                     mese = mese,
                     entrate = r.entrate,
                     spese = r.spese,
+                    speseFisse = r.speseFisse,
                     quota = r.quota,
                     messiDaParte = r.messiDaParte,
                     stato = stato,

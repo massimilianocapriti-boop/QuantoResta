@@ -1,5 +1,6 @@
 // Quanto Resta per Windows: icona vicino all'orologio, server locale su 127.0.0.1:47816, finestra Edge --app.
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
@@ -13,12 +14,31 @@ namespace QuantoResta.App
     static class Program
     {
         public const string Nome = "Quanto Resta";
-        public const int Porta = 47816;
+        /// <summary>47816; nelle prove (QUANTORESTA_PROVA=1) 47817, così la finestra vera non parla mai
+        /// con il programma di prova, che lavora su una copia dei dati poi buttata.</summary>
+        public static int Porta
+        {
+            get { return Prova ? 47817 : 47816; }
+        }
         public static readonly object Blocco = new object();
         public static Archivio Archivio;
+        public static Quotazioni Quotazioni;  // prezzi e cambi, in quotazioni.json (fuori da dati.json)
+        public static Sicurezza Sicurezza;    // codice di sblocco (codice.json) e sessioni della finestra
         public static string UltimaBusta;     // data e ora dell'ultima lettura delle buste
         public static string UltimoBackup;    // data dell'ultima copia di sicurezza
         static System.Threading.Timer timer;
+
+        /// <summary>Con QUANTORESTA_SENZA_RETE=1 (le prove) il programma non scarica niente.</summary>
+        public static bool SenzaRete
+        {
+            get { return Environment.GetEnvironmentVariable("QUANTORESTA_SENZA_RETE") == "1"; }
+        }
+
+        /// <summary>Con QUANTORESTA_PROVA=1 (le prove) il programma non fa copie di sicurezza.</summary>
+        public static bool Prova
+        {
+            get { return Environment.GetEnvironmentVariable("QUANTORESTA_PROVA") == "1"; }
+        }
 
         public static string Cartella
         {
@@ -63,14 +83,38 @@ namespace QuantoResta.App
                         + "\n\nScrivi a Claude per farti aiutare a recuperarli.", Nome, MessageBoxButtons.OK, MessageBoxIcon.Error);
                     return;
                 }
+                Quotazioni = Quotazioni.Carica(Path.Combine(Cartella, "quotazioni.json"));
+                try { Sicurezza = new Sicurezza(new Codice(Path.Combine(Cartella, "codice.json"), Codice.IterazioniNormali)); }
+                catch (InvalidDataException ex)
+                {
+                    Registra(ex.Message);
+                    MessageBox.Show("Non riesco a leggere il file del codice di sblocco e, per sicurezza, non apro i dati.\n\n" + ex.Message
+                        + "\n\nScrivi a Claude per farti aiutare.", Nome, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
+                // Windows bloccato o PC in sospensione: la finestra chiede di nuovo il codice.
+                SystemEvents.SessionSwitch += SessioneCambiata;
+                SystemEvents.PowerModeChanged += AlimentazioneCambiata;
                 Server.Avvia(Porta);
                 timer = new System.Threading.Timer(delegate { LavoriPeriodici(); }, null, 2000, 10 * 60 * 1000);
                 if (!sfondo) Finestra.Apri();
                 Application.EnableVisualStyles();
                 Application.Run(new Vassoio());
                 timer.Dispose();
+                SystemEvents.SessionSwitch -= SessioneCambiata;
+                SystemEvents.PowerModeChanged -= AlimentazioneCambiata;
                 Server.Ferma();
             }
+        }
+
+        static void SessioneCambiata(object o, SessionSwitchEventArgs e)
+        {
+            if (e.Reason == SessionSwitchReason.SessionLock) Sicurezza.BloccaTutto();
+        }
+
+        static void AlimentazioneCambiata(object o, PowerModeChangedEventArgs e)
+        {
+            if (e.Mode == PowerModes.Suspend) Sicurezza.BloccaTutto();
         }
 
         static void ChiediFinestra()
@@ -116,20 +160,66 @@ namespace QuantoResta.App
                     });
                     UltimaBusta = DateTime.Now.ToString("dd/MM/yyyy HH:mm");
                     if (n > 0) Registra("Buste paga lette: " + n);
-                    if (Archivio.Dati.impostazioni.backup)
+                    int c = ContributiBusta.Aggiorna(Archivio, Archivio.Dati.impostazioni.cartellaBuste, ms, delegate (string pdf)
+                    {
+                        Monitor.Exit(Blocco);
+                        try { return BustePaga.Pdftotext(pdf); }
+                        finally { Monitor.Enter(Blocco); }
+                    });
+                    if (c > 0) Registra("Contributi ai fondi letti dalle buste: " + c);
+                    // Copia cifrata: senza codice scelto non si fa, e nemmeno dal programma delle prove.
+                    if (Archivio.Dati.impostazioni.backup && !Prova && Sicurezza.Codice.Impostato)
                     {
                         string onedrive = Environment.GetEnvironmentVariable("OneDrive");
                         if (string.IsNullOrEmpty(onedrive))
                             onedrive = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "OneDrive");
                         string cartella = Path.Combine(onedrive, "Documenti", "Quanto Resta", "Backup");
-                        if (Backup.Esegui(Archivio.JsonCompleto(), cartella, DateTime.Today, 30)) Registra("Copia di sicurezza in " + cartella);
+                        if (Backup.Esegui(CopiaCifrata.Cifra(Archivio.JsonCompleto(), Sicurezza.Codice), cartella, DateTime.Today, 30))
+                            Registra("Copia di sicurezza cifrata in " + cartella);
                         UltimoBackup = DateTime.Today.ToString("dd/MM/yyyy");
                     }
                 }
                 finally { Monitor.Exit(Blocco); }
+                int p = AggiornaMercato(false);
+                if (p > 0) Registra("Prezzi e valori aggiornati: " + p);
             }
             catch (Exception ex) { Registra("Lavori periodici: " + ex); }
             finally { Interlocked.Exchange(ref lavoriInCorso, 0); }
+        }
+
+        static int mercatoInCorso;
+
+        /// <summary>Scarica prezzi, cambi e valori della quota che servono; restituisce quante voci ha aggiornato.
+        /// La rete si usa fuori dal blocco dei dati, così la finestra non aspetta.</summary>
+        public static int AggiornaMercato(bool forza)
+        {
+            if (SenzaRete) return 0;
+            if (Interlocked.Exchange(ref mercatoInCorso, 1) == 1) return 0;
+            try
+            {
+                int totale = 0;
+                // Secondo giro solo per i cambi: il primo prezzo di un titolo nuovo porta la valuta,
+                // e così il valore in euro c'è subito invece che al giro dopo.
+                for (int giro = 0; giro < 2; giro++)
+                {
+                    List<Richiesta> richieste;
+                    lock (Blocco) richieste = Mercato.Richieste(Quotazioni, Archivio.Dati, DateTime.Now, forza && giro == 0);
+                    if (giro == 1) richieste = richieste.FindAll(r => r.tipo == "cambi" || r.tipo == "cambiMensili");
+                    if (richieste.Count == 0) break;
+                    var risposte = new Dictionary<string, string>();
+                    foreach (var r in richieste)
+                        if (!risposte.ContainsKey(r.url)) risposte[r.url] = Rete.Scarica(r.url);
+                    lock (Blocco)
+                    {
+                        int n = Mercato.Applica(Quotazioni, richieste, risposte, DateTime.Now);
+                        if (n > 0) Quotazioni.Salva();
+                        totale += n;
+                    }
+                }
+                return totale;
+            }
+            catch (Exception ex) { Registra("Prezzi non aggiornati: " + ex.Message); return 0; }
+            finally { Interlocked.Exchange(ref mercatoInCorso, 0); }
         }
 
         static readonly object bloccoRegistro = new object();
@@ -180,7 +270,7 @@ namespace QuantoResta.App
                     string profilo = Path.Combine(Program.Cartella, "edge");
                     Directory.CreateDirectory(profilo);
                     var psi = new ProcessStartInfo(exe, "--app=" + url + " --user-data-dir=\"" + profilo
-                        + "\" --no-first-run --no-default-browser-check --window-size=1200,900");
+                        + "\" --no-first-run --no-default-browser-check --window-size=1440,960");
                     psi.UseShellExecute = true;
                     Process.Start(psi);
                     return;

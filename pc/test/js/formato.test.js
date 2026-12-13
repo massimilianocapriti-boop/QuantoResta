@@ -43,3 +43,43 @@ test('meseEsteso e giorno', () => {
   assert.strictEqual(F.meseEsteso('2026-12'), 'Dicembre 2026');
   assert.strictEqual(F.giorno('2026-12-08'), 'martedì 8 dicembre');
 });
+
+test('quando: oggi, domani, tra N giorni e in ritardo', () => {
+  assert.deepStrictEqual(F.quando('2026-12-10', '2026-12-10'), { testo: 'Oggi', stato: 'oggi' });
+  assert.deepStrictEqual(F.quando('2026-12-11', '2026-12-10'), { testo: 'Domani', stato: 'presto' });
+  assert.deepStrictEqual(F.quando('2026-12-13', '2026-12-10'), { testo: 'Tra 3 giorni', stato: 'presto' });
+  assert.deepStrictEqual(F.quando('2026-12-22', '2026-12-10'), { testo: 'Tra 12 giorni · 22 dic', stato: '' });
+  assert.deepStrictEqual(F.quando('2026-12-09', '2026-12-10'), { testo: 'In ritardo di 1 giorno', stato: 'ritardo' });
+  assert.deepStrictEqual(F.quando('2026-12-05', '2026-12-10'), { testo: 'In ritardo di 5 giorni', stato: 'ritardo' });
+  assert.deepStrictEqual(F.quando('2027-01-02', '2026-12-30'), { testo: 'Tra 3 giorni', stato: 'presto' });
+});
+
+test('leggiNumero capisce virgola e punto', () => {
+  assert.strictEqual(F.leggiNumero('1,5'), 1.5);
+  assert.strictEqual(F.leggiNumero('1.234,567'), 1234.567);
+  assert.strictEqual(F.leggiNumero('0.5'), 0.5);
+  assert.strictEqual(F.leggiNumero('1.234'), 1234);
+  assert.strictEqual(F.leggiNumero('0.123'), 0.123);
+  assert.strictEqual(F.leggiNumero('12.5'), 12.5);
+  assert.strictEqual(F.leggiNumero(' 7 '), 7);
+  assert.strictEqual(F.leggiNumero('0,000001'), 0.000001);
+  assert.strictEqual(F.leggiNumero('1.234.567,5'), 1234567.5);
+  assert.strictEqual(F.leggiNumero('1 234,5'), 1234.5);
+});
+
+test('leggiNumero rifiuta i testi non validi', () => {
+  for (const t of ['abc', '', '0', '0,0', '-1', '1,2,3', '1,1234567', '1.1234567', '12 5', null, undefined]) {
+    assert.strictEqual(F.leggiNumero(t), null, String(t));
+  }
+});
+
+test('numero all\'italiana', () => {
+  assert.strictEqual(F.numero(1234.5), '1.234,5');
+  assert.strictEqual(F.numero(22.197, 3), '22,197');
+  assert.strictEqual(F.numero(22.1974, 3), '22,197');
+  assert.strictEqual(F.numero(10, 2), '10');
+  assert.strictEqual(F.numero(1234567.891, 2), '1.234.567,89');
+  assert.strictEqual(F.numero(-2.5), '−2,5');
+  assert.strictEqual(F.numero(0.1 + 0.2), '0,3');
+  assert.strictEqual(F.numero(-0.0000001), '0');
+});

@@ -120,5 +120,41 @@ namespace QuantoResta.Test
             T.Uguale("futuro", dopo[0].stato, "gennaio 2027 futuro");
             T.Uguale(null, dopo[0].risparmioVero, "futuro senza risparmio");
         }
+
+        // Spese fisse (progetto 2026-12-10): una spesa senza categoria e non collegata è di tutti i giorni.
+        public static void TestFissaSenzaCategoriaResta()
+        {
+            var d = Vuoti();
+            d.movimenti.Add(Spesa("a", "2026-12-02", -5000, null));
+            var r = Calcolo.Mese(d, "2026-12", "2026-12-08");
+            T.Uguale(0L, r.speseFisse, "niente fisse");
+            T.Uguale(5000L, r.speseVariabili, "di tutti i giorni");
+            T.Uguale(false, r.categorie.Single(x => x.categoria == "senza-categoria").fissa, "da sistemare non è fissa");
+        }
+
+        // Nel totale una spesa in contanti conta solo per la parte oltre i prelievi: è quella parte a essere fissa.
+        public static void TestContantiFissiOltreIPrelievi()
+        {
+            var d = Vuoti();
+            d.movimenti.Add(new Movimento { id = "p", data = "2026-12-02", centesimi = -5000, tipo = "carico", portafoglio = "contanti", conto = "bper" });
+            d.movimenti.Add(new Movimento { id = "b", data = "2026-12-04", centesimi = -8000, tipo = "portafoglio", portafoglio = "contanti", conto = "contanti", categoria = "bollette" });
+            var r = Calcolo.Mese(d, "2026-12", "2026-12-08");
+            T.Uguale(8000L, r.spese, "prelievo più la parte scoperta");
+            T.Uguale(3000L, r.speseFisse, "fissa la parte oltre il prelievo");
+            T.Uguale(5000L, r.speseVariabili, "il prelievo resta di tutti i giorni");
+            var b = r.categorie.Single(x => x.categoria == "bollette");
+            T.Uguale(true, b.fissa, "bollette fisse");
+            T.Uguale(8000L, b.speso, "nelle categorie la bolletta intera");
+        }
+
+        public static void TestAnnoSpeseFisse()
+        {
+            var d = Vuoti();
+            d.movimenti.Add(Spesa("a", "2026-12-02", -5000, "bollette"));
+            d.movimenti.Add(Spesa("b", "2026-12-03", -2000, "ristoranti"));
+            var anno = Calcolo.Anno(d, 2026, "2026-12-08");
+            T.Uguale(5000L, anno[11].speseFisse, "dicembre: fisse");
+            T.Uguale(7000L, anno[11].spese, "dicembre: tutte");
+        }
     }
 }

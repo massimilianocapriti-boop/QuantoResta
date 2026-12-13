@@ -21,7 +21,7 @@ namespace QuantoResta
         public string esercente { get; set; }
         public string categoria { get; set; }
         public string conto { get; set; }
-        /// <summary>spesa | entrata | stipendio | giroconto | spostamento | carico | portafoglio</summary>
+        /// <summary>spesa | entrata | stipendio | giroconto | spostamento | carico | portafoglio | allineamento</summary>
         public string tipo { get; set; }
         /// <summary>contanti | satispay, solo per tipo carico e portafoglio</summary>
         public string portafoglio { get; set; }
@@ -33,6 +33,10 @@ namespace QuantoResta
         public string ricorrente { get; set; }
         public string scadenza { get; set; }
         public string nota { get; set; }
+        /// <summary>Id del risparmio in cui va uno spostamento (fondo, polizza, conto deposito). Solo per tipo spostamento.</summary>
+        public string risparmio { get; set; }
+        /// <summary>L'altro conto dell'utente in un giroconto (per esempio la carta pagata dal conto). Solo per tipo giroconto.</summary>
+        public string altroConto { get; set; }
     }
 
     public class Categoria : Record
@@ -40,6 +44,8 @@ namespace QuantoResta
         public string nome { get; set; }
         public int ordine { get; set; }
         public bool sistema { get; set; }
+        /// <summary>Spese fisse (bollette, abbonamenti…). Se manca vale il valore iniziale: vedi Categorie.Fissa.</summary>
+        public bool? fissa { get; set; }
     }
 
     public class Regola : Record
@@ -64,6 +70,66 @@ namespace QuantoResta
         public int tolleranzaPercento { get; set; }
     }
 
+    /// <summary>Un fondo pensione, una polizza o un conto deposito da tenere sotto controllo.</summary>
+    public class Risparmio : Record
+    {
+        public string nome { get; set; }
+        /// <summary>fondo | polizza | conto (conto deposito o libretto: sempre modo valore)</summary>
+        public string tipo { get; set; }
+        public string sito { get; set; }
+        public int ordine { get; set; }
+        /// <summary>Testo con cui il fondo compare nella busta paga (vuoto = niente contributi in busta).</summary>
+        public string testoBusta { get; set; }
+        /// <summary>valore (lo scrive l'utente) | quote (quote × valore pubblico della quota)</summary>
+        public string modo { get; set; }
+        /// <summary>Pagina pubblica con i valori mensili della quota (solo per modo quote).</summary>
+        public string paginaQuota { get; set; }
+        /// <summary>Interesse annuo lordo in percentuale (solo per i conti; vuoto = il saldo non cresce da solo).</summary>
+        public decimal? tasso { get; set; }
+    }
+
+    /// <summary>Valore (o numero di quote) e, se l'utente lo scrive, versato totale a una data. Il primo è la partenza.</summary>
+    public class ValoreRisparmio : Record
+    {
+        public string risparmio { get; set; }
+        public string data { get; set; }
+        public long? valore { get; set; }
+        public decimal? quote { get; set; }
+        public long? versato { get; set; }
+    }
+
+    /// <summary>Contributi di un mese al fondo, letti dalla busta paga.</summary>
+    public class ContributoBusta : Record
+    {
+        public string risparmio { get; set; }
+        /// <summary>AAAA-MM della busta</summary>
+        public string mese { get; set; }
+        /// <summary>Nome del file della busta</summary>
+        public string busta { get; set; }
+        public long lavoratore { get; set; }
+        public long azienda { get; set; }
+        public long tfr { get; set; }
+        /// <summary>Il testo in busta del fondo con cui è stato letto: se l'utente lo cambia, la busta si rilegge.</summary>
+        public string testo { get; set; }
+    }
+
+    /// <summary>Un'azione o un ETF. La valuta arriva con il prezzo e sta in quotazioni.json.</summary>
+    public class Titolo : Record
+    {
+        public string sigla { get; set; }
+        public string nome { get; set; }
+        public int ordine { get; set; }
+    }
+
+    /// <summary>Acquisto (quantita +, centesimi −) o vendita (quantita −, centesimi +) di un titolo, in euro.</summary>
+    public class Operazione : Record
+    {
+        public string titolo { get; set; }
+        public string data { get; set; }
+        public decimal quantita { get; set; }
+        public long centesimi { get; set; }
+    }
+
     public class Impostazioni : Record
     {
         /// <summary>euro | percento</summary>
@@ -83,6 +149,11 @@ namespace QuantoResta
         public List<Categoria> categorie { get; set; }
         public List<Regola> regole { get; set; }
         public List<Ricorrente> ricorrenti { get; set; }
+        public List<Risparmio> risparmi { get; set; }
+        public List<ValoreRisparmio> valoriRisparmio { get; set; }
+        public List<ContributoBusta> contributiBusta { get; set; }
+        public List<Titolo> titoli { get; set; }
+        public List<Operazione> operazioni { get; set; }
         public Impostazioni impostazioni { get; set; }
 
         /// <summary>Le liste mancanti nel JSON diventano vuote.</summary>
@@ -92,14 +163,22 @@ namespace QuantoResta
             if (categorie == null) categorie = new List<Categoria>();
             if (regole == null) regole = new List<Regola>();
             if (ricorrenti == null) ricorrenti = new List<Ricorrente>();
+            if (risparmi == null) risparmi = new List<Risparmio>();
+            if (valoriRisparmio == null) valoriRisparmio = new List<ValoreRisparmio>();
+            if (contributiBusta == null) contributiBusta = new List<ContributoBusta>();
+            if (titoli == null) titoli = new List<Titolo>();
+            if (operazioni == null) operazioni = new List<Operazione>();
         }
     }
 
     public static class Elenchi
     {
-        public static readonly string[] Tipi = { "spesa", "entrata", "stipendio", "giroconto", "spostamento", "carico", "portafoglio" };
-        public static readonly string[] Conti = { "bper", "nexi", "paypal", "satispay", "contanti" };
+        public static readonly string[] Tipi = { "spesa", "entrata", "stipendio", "giroconto", "spostamento", "carico", "portafoglio", "allineamento" };
+        /// <summary>Nell'ordine del riquadro "Nei tuoi conti".</summary>
+        public static readonly string[] Conti = { "bper", "nexi", "bpercredito", "paypal", "satispay", "contanti" };
         public static readonly string[] Portafogli = { "contanti", "satispay" };
         public static readonly string[] Fonti = { "manuale", "busta", "bper", "nexi", "paypal", "satispay" };
+        public static readonly string[] TipiRisparmio = { "fondo", "polizza", "conto" };
+        public static readonly string[] ModiRisparmio = { "valore", "quote" };
     }
 }

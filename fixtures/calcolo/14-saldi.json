@@ -1,0 +1,25 @@
+{
+  "nome": "saldi dei conti: partenza il 1° gennaio, ogni tipo di movimento; allineamenti e giroconti non sono spese",
+  "oggi": "2027-01-05",
+  "mese": "2027-01",
+  "dati": {
+    "movimenti": [
+      { "id": "a1", "data": "2027-01-01", "tipo": "allineamento", "conto": "bper", "centesimi": 100000, "descrizione": "Saldo di partenza" },
+      { "id": "a2", "data": "2027-01-01", "tipo": "allineamento", "conto": "nexi", "centesimi": -20000, "descrizione": "Saldo di partenza" },
+      { "id": "a3", "data": "2027-01-01", "tipo": "allineamento", "conto": "contanti", "centesimi": 5000, "descrizione": "Saldo di partenza" },
+      { "id": "m0", "data": "2026-12-28", "tipo": "spesa", "conto": "bper", "centesimi": -7000, "categoria": "altro" },
+      { "id": "m1", "data": "2027-01-02", "tipo": "spesa", "conto": "bper", "centesimi": -1250, "categoria": "spesa-alimentare" },
+      { "id": "m2", "data": "2027-01-02", "tipo": "entrata", "conto": "bper", "centesimi": 3000 },
+      { "id": "m3", "data": "2027-01-02", "tipo": "stipendio", "conto": "bper", "centesimi": 250000, "meseAssegnato": "2027-01" },
+      { "id": "m4", "data": "2027-01-02", "tipo": "spostamento", "conto": "bper", "centesimi": -10000 },
+      { "id": "m5", "data": "2027-01-03", "tipo": "carico", "conto": "bper", "portafoglio": "contanti", "centesimi": -5000 },
+      { "id": "m6", "data": "2027-01-03", "tipo": "portafoglio", "conto": "contanti", "portafoglio": "contanti", "centesimi": -1200, "categoria": "ristoranti" },
+      { "id": "m7", "data": "2027-01-04", "tipo": "giroconto", "conto": "bper", "altroConto": "nexi", "centesimi": -20000, "descrizione": "Pagamento carta Nexi" },
+      { "id": "m8", "data": "2027-01-04", "tipo": "spesa", "conto": "nexi", "centesimi": -4500, "categoria": "abbigliamento" }
+    ]
+  },
+  "atteso": {
+    "spese": 10750,
+    "saldi": { "bper": 316750, "nexi": -4500, "contanti": 8800, "paypal": null }
+  }
+}
