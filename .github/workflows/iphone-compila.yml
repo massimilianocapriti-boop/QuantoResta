@@ -87,14 +87,20 @@ jobs:
           app=$(find build-sim/Build/Products -maxdepth 2 -name 'QuantoResta.app' -type d | head -n 1)
           [ -n "$app" ] || { echo "::error::Non trovo QuantoResta.app compilata per il simulatore"; exit 1; }
           bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
+          # Un iPhone con un solo schermo: prima "iPhone N" o "iPhone N Pro", poi gli altri
+          # (mai Pro Max, Plus o modelli con due schermi, dove la foto non sa quale schermo usare).
           udid=$(xcrun simctl list -j devices available | python3 -c '
-          import json, sys
+          import json, re, sys
           d = json.load(sys.stdin)["devices"]
-          for runtime in sorted(d, reverse=True):
-              if "iOS" not in runtime: continue
-              for dev in d[runtime]:
-                  if dev["name"].startswith("iPhone") and "Pro Max" not in dev["name"] and "Plus" not in dev["name"]:
-                      print(dev["udid"]); sys.exit(0)
+          def versione(r):
+              m = re.search(r"iOS-(\d+)-(\d+)", r)
+              return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+          escludi = ("Pro Max", "Plus", "Duo", "Fold", "Flip")
+          for runtime in sorted((r for r in d if "iOS" in r), key=versione, reverse=True):
+              iphone = [x for x in d[runtime] if x["name"].startswith("iPhone") and not any(p in x["name"] for p in escludi)]
+              semplici = [x for x in iphone if re.fullmatch(r"iPhone \d+( Pro)?", x["name"])]
+              for dev in semplici + iphone:
+                  print(dev["udid"]); print(dev["name"] + " · " + runtime, file=sys.stderr); sys.exit(0)
           ')
           [ -n "$udid" ] || { echo "::error::Nessun simulatore iPhone disponibile"; exit 1; }
           xcrun simctl boot "$udid" || true
@@ -109,7 +115,8 @@ jobs:
             # shellcheck disable=SC2086
             xcrun simctl launch "$udid" "$bundle" -fotoProva $argomenti
             sleep 6
-            xcrun simctl io "$udid" screenshot "$GITHUB_WORKSPACE/foto-iphone/$nome.png"
+            xcrun simctl io "$udid" screenshot "$GITHUB_WORKSPACE/foto-iphone/$nome.png" \
+              || xcrun simctl io "$udid" screenshot --display=1 "$GITHUB_WORKSPACE/foto-iphone/$nome.png"
             echo "Foto: $nome"
           done < "$GITHUB_WORKSPACE/ios/schermate.txt"
 
