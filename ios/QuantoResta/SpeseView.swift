@@ -46,19 +46,23 @@ struct SpeseView: View {
         if let c = negozio.nomeCategoria(m.categoria), c != negozio.titolo(m) { dettagli.append(c) }
         return HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(negozio.titolo(m)).lineLimit(1)
-                HStack(spacing: 6) {
-                    Text(dettagli.joined(separator: " · ")).lineLimit(1)
-                    if m.provvisorio { Text("provvisoria").foregroundStyle(Tema.arancio) }
-                    if r.sulTelefono {
-                        Text("sul telefono")
-                            .padding(.horizontal, 6).padding(.vertical, 1)
-                            .background(Tema.primarioChiaro, in: Capsule())
-                            .foregroundStyle(Tema.primario)
+                Text(negozio.titolo(m)).lineLimit(2)
+                Text(dettagli.joined(separator: " · "))
+                    .font(.caption)
+                    .foregroundStyle(Tema.testo2)
+                    .fixedSize(horizontal: false, vertical: true)
+                if m.provvisorio || r.sulTelefono {
+                    HStack(spacing: 6) {
+                        if m.provvisorio { Text("provvisoria").foregroundStyle(Tema.arancio) }
+                        if r.sulTelefono {
+                            Text("sul telefono")
+                                .padding(.horizontal, 6).padding(.vertical, 1)
+                                .background(Tema.primarioChiaro, in: Capsule())
+                                .foregroundStyle(Tema.primario)
+                        }
                     }
+                    .font(.caption)
                 }
-                .font(.caption)
-                .foregroundStyle(Tema.testo2)
             }
             Spacer(minLength: 8)
             Text(Formato.euro(m.centesimi))
@@ -80,9 +84,12 @@ struct SpeseView: View {
             } else if let t = v.testo {
                 Text(t).font(.callout).lineLimit(3)
             }
-            Label(v.errore, systemImage: "exclamationmark.circle")
-                .font(.caption)
-                .foregroundStyle(Tema.rosso)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Image(systemName: "exclamationmark.circle")
+                Text(v.errore)
+            }
+            .font(.caption)
+            .foregroundStyle(Tema.rosso)
         }
         .listRowBackground(Tema.superficie)
     }
