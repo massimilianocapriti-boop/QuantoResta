@@ -10,6 +10,13 @@ namespace QuantoResta.Test
 {
     public static class FixtureTest
     {
+        /// <summary>Un file di fixtures/iphone, la cartella accanto a fixtures/calcolo.</summary>
+        public static string Iphone(string nome)
+        {
+            string calcolo = Esegui.CartellaFixture.TrimEnd('\\', '/');
+            return Path.Combine(Path.GetDirectoryName(calcolo), "iphone", nome);
+        }
+
         public static void TestTuttiICasi()
         {
             string cartella = Esegui.CartellaFixture;
