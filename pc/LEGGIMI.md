@@ -65,6 +65,7 @@ La prima volta, per avere i collegamenti nel menu Start e sul desktop:
 | La versione precedente | `%LOCALAPPDATA%\QuantoResta\dati.json.bak` (rifatta a ogni salvataggio) |
 | Il registro di quello che fa il programma | `%LOCALAPPDATA%\QuantoResta\registro.txt` |
 | Il codice di sblocco (cifrato, non si legge) | `%LOCALAPPDATA%\QuantoResta\codice.json` |
+| Il collegamento con l'iPhone (chiave protetta da Windows) | `%LOCALAPPDATA%\QuantoResta\iphone.json` (non va nelle copie di sicurezza: dopo un ripristino si ricollega) |
 | Le copie di sicurezza, cifrate | `OneDrive\Documenti\Quanto Resta\Backup\` (una al giorno, tiene le ultime 30) |
 | Le buste paga che legge | `OneDrive\Documenti\Buste paga\` (le controlla ogni 10 minuti) |
 | Prezzi delle azioni, cambi e valori delle quote | `%LOCALAPPDATA%\QuantoResta\quotazioni.json` (scaricati da internet, vedi Risparmi) |
@@ -128,6 +129,23 @@ non entra nei siti dei fondi con le tue credenziali: i valori di fondi e polizze
 **Dove stanno.** In `quotazioni.json`, accanto ai dati. Non contiene niente di tuo e non va nelle
 copie di sicurezza: se lo cancelli, il programma lo riscarica.
 
+## L'iPhone
+
+L'app per iPhone passa al PC le spese segnate sul telefono e riceve il riepilogo del mese, solo sul
+Wi-Fi di casa e cifrate con la chiave del collegamento. Non c'è nessun server in mezzo.
+
+- **La porta.** Il PC ascolta l'iPhone sulla porta **47818**, solo quando un iPhone è collegato.
+  La prima volta Windows chiede il permesso del firewall: scegli **solo reti private**.
+- **Il PC si fa trovare** con Bonjour (`_quantoresta._tcp`): se il router gli dà un indirizzo nuovo,
+  l'iPhone lo ritrova da solo.
+- **Se l'iPhone non trova il PC:**
+  1. il PC e l'iPhone devono essere sulla stessa rete Wi-Fi di casa;
+  2. sul PC, Quanto Resta deve essere aperto (l'icona vicino all'orologio);
+  3. nel firewall di Windows ("Consenti un'app attraverso Windows Firewall") Quanto Resta deve avere la
+     spunta su **Privata**;
+  4. sull'iPhone, in Impostazioni → Privacy e sicurezza → Rete locale, Quanto Resta deve essere acceso;
+  5. se non basta, su "Collega iPhone" ricollega con un QR nuovo.
+
 ## Per chi sviluppa
 
 - Test della logica: `& .\pc\test\compila-test.cmd` (da PowerShell).
@@ -137,4 +155,7 @@ copie di sicurezza: se lo cancelli, il programma lo riscarica.
   Senza la sessione aperta con il codice (cookie `qr-sessione`) risponde solo "bloccato".
 - Con la variabile d'ambiente `QUANTORESTA_SENZA_RETE=1` il programma non va su internet (la usano le prove).
 - Con `QUANTORESTA_PROVA=1` non fa copie di sicurezza e risponde su `127.0.0.1:47817`: la finestra vera
-  non parla mai con un programma di prova.
+  non parla mai con un programma di prova. La porta per l'iPhone diventa `127.0.0.1:47819` (niente
+  firewall e niente annuncio Bonjour) e il collegamento sta in `iphone-prova.json`.
+- La porta per l'iPhone risponde solo a `POST /iphone` con una busta AES-256-GCM (vedi
+  `fixtures/iphone/LEGGIMI.md`); a tutto il resto risponde 400 senza corpo.

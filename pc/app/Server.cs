@@ -20,7 +20,7 @@ namespace QuantoResta.App
         // senza questo la porta resterebbe occupata dopo la chiusura del programma.
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern bool SetHandleInformation(IntPtr hObject, int dwMask, int dwFlags);
-        static void NonEreditare(Socket s) { try { SetHandleInformation(s.Handle, 1, 0); } catch (Exception) { } }
+        internal static void NonEreditare(Socket s) { try { SetHandleInformation(s.Handle, 1, 0); } catch (Exception) { } }
 
         public static void Avvia(int porta)
         {
@@ -72,7 +72,7 @@ namespace QuantoResta.App
                     string metodo, percorso;
                     Dictionary<string, string> h;
                     byte[] corpo;
-                    if (!LeggiRichiesta(s, out metodo, out percorso, out h, out corpo)) return;
+                    if (!LeggiRichiesta(s, 4 * 1024 * 1024, out metodo, out percorso, out h, out corpo)) return;
                     Instrada(s, metodo, percorso, h, corpo);
                 }
                 catch (Exception ex) { Program.Registra("Richiesta non riuscita: " + ex.Message); }
@@ -90,7 +90,8 @@ namespace QuantoResta.App
             return -1;
         }
 
-        static bool LeggiRichiesta(NetworkStream s, out string metodo, out string percorso, out Dictionary<string, string> h, out byte[] corpo)
+        /// <summary>Legge testa e corpo di una richiesta HTTP; falso se è rotta o il corpo supera "massimo" byte.</summary>
+        internal static bool LeggiRichiesta(NetworkStream s, int massimo, out string metodo, out string percorso, out Dictionary<string, string> h, out byte[] corpo)
         {
             metodo = null; percorso = null; corpo = new byte[0];
             h = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -120,7 +121,7 @@ namespace QuantoResta.App
             int lung = 0;
             string cl;
             if (h.TryGetValue("Content-Length", out cl) && !int.TryParse(cl, out lung)) return false;
-            if (lung < 0 || lung > 4 * 1024 * 1024) return false;
+            if (lung < 0 || lung > massimo) return false;
             corpo = new byte[lung];
             int presi = Math.Min(tutto.Length - (fineTesta + 4), lung);
             Array.Copy(tutto, fineTesta + 4, corpo, 0, presi);

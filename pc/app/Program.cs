@@ -20,10 +20,16 @@ namespace QuantoResta.App
         {
             get { return Prova ? 47817 : 47816; }
         }
+        /// <summary>La porta per l'iPhone: 47818 su tutte le schede di rete; in prova 47819 e solo su 127.0.0.1.</summary>
+        public static int PortaPerIphone
+        {
+            get { return Prova ? 47819 : 47818; }
+        }
         public static readonly object Blocco = new object();
         public static Archivio Archivio;
         public static Quotazioni Quotazioni;  // prezzi e cambi, in quotazioni.json (fuori da dati.json)
         public static Sicurezza Sicurezza;    // codice di sblocco (codice.json) e sessioni della finestra
+        public static Collegamento Collegamento; // chiave del collegamento con l'iPhone (iphone.json; in prova iphone-prova.json)
         public static string UltimaBusta;     // data e ora dell'ultima lettura delle buste
         public static string UltimoBackup;    // data dell'ultima copia di sicurezza
         static System.Threading.Timer timer;
@@ -96,6 +102,8 @@ namespace QuantoResta.App
                 SystemEvents.SessionSwitch += SessioneCambiata;
                 SystemEvents.PowerModeChanged += AlimentazioneCambiata;
                 Server.Avvia(Porta);
+                Collegamento = new Collegamento(Path.Combine(Cartella, Prova ? "iphone-prova.json" : "iphone.json"));
+                AggiornaIphone();
                 timer = new System.Threading.Timer(delegate { LavoriPeriodici(); }, null, 2000, 10 * 60 * 1000);
                 if (!sfondo) Finestra.Apri();
                 Application.EnableVisualStyles();
@@ -104,6 +112,24 @@ namespace QuantoResta.App
                 SystemEvents.SessionSwitch -= SessioneCambiata;
                 SystemEvents.PowerModeChanged -= AlimentazioneCambiata;
                 Server.Ferma();
+                PortaIphone.Ferma();
+                Bonjour.Togli();
+            }
+        }
+
+        /// <summary>Con un iPhone collegato apre la porta e annuncia il PC; senza, chiude tutto.
+        /// Il firewall di Windows chiede il permesso solo la prima volta che la porta si apre.</summary>
+        public static void AggiornaIphone()
+        {
+            if (Collegamento.Attivo)
+            {
+                PortaIphone.Avvia(PortaPerIphone, Prova);
+                if (!Prova) Bonjour.Registra(PortaPerIphone, Collegamento.IdPc);
+            }
+            else
+            {
+                PortaIphone.Ferma();
+                Bonjour.Togli();
             }
         }
 
