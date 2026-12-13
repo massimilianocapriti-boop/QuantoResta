@@ -5,9 +5,20 @@ struct ContentView: View {
     enum Scheda: Hashable { case mese, spese, impostazioni }
 
     @EnvironmentObject var negozio: Negozio
+    @EnvironmentObject var blocco: Blocco
     @State private var scheda: Scheda = ContentView.schedaIniziale
 
     var body: some View {
+        ZStack {
+            schede
+            if blocco.bloccato {
+                BloccoView(scopo: .apri).transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: blocco.bloccato)
+    }
+
+    var schede: some View {
         TabView(selection: $scheda) {
             MeseView()
                 .tabItem { Label("Mese", systemImage: "eurosign.circle") }
@@ -35,11 +46,13 @@ struct ContentView: View {
     }
 }
 
-/// Le impostazioni: il PC collegato (Face ID arriva con il Task 11, gli SMS con il 12).
+/// Le impostazioni: il PC collegato, il codice e Face ID (gli SMS arrivano con il Task 12).
 struct ImpostazioniView: View {
     @EnvironmentObject var negozio: Negozio
+    @EnvironmentObject var blocco: Blocco
     @State private var collega = false
     @State private var chiediScollega = false
+    @State private var attivaFaceID = false
 
     var body: some View {
         NavigationStack {
@@ -57,8 +70,20 @@ struct ImpostazioniView: View {
                         Button("Collega il PC") { collega = true }
                     }
                 }
+                Section("Codice di sblocco") {
+                    if blocco.attivo {
+                        Toggle("Apri con Face ID", isOn: Binding(
+                            get: { blocco.faceID },
+                            set: { if $0 { attivaFaceID = true } else { blocco.faceID = false } }))
+                        Button("Blocca ora") { blocco.blocca() }
+                    } else {
+                        Text("Il codice è quello del programma sul PC: arriva al primo collegamento.")
+                            .foregroundStyle(Tema.testo2)
+                    }
+                }
             }
             .navigationTitle("Impostazioni")
+            .sheet(isPresented: $attivaFaceID) { BloccoView(scopo: .attivaFaceID) { attivaFaceID = false } }
             .sheet(isPresented: $collega) { CollegaView() }
             .confirmationDialog("Scollegare il PC?", isPresented: $chiediScollega, titleVisibility: .visible) {
                 Button("Scollega", role: .destructive) { negozio.scollega() }

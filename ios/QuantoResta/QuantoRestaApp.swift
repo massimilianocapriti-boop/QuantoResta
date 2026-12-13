@@ -20,6 +20,11 @@ struct QuantoRestaApp: App {
         WindowGroup {
             ContentView()
                 .environmentObject(negozio)
+                .environmentObject(negozio.blocco)
+                .overlay {
+                    // Nell'elenco delle app aperte non si vedono gli importi.
+                    if fase != .active && negozio.blocco.attivo { Tema.fondo.ignoresSafeArea() }
+                }
                 .task {
                     #if DEBUG
                     await FotoProva.prepara(negozio)
@@ -28,8 +33,12 @@ struct QuantoRestaApp: App {
                 }
                 .onChange(of: fase) { _, nuova in
                     switch nuova {
-                    case .active: Task { await negozio.sincronizza() }
-                    case .background: Sincronizzazione.programma()
+                    case .active:
+                        negozio.blocco.tornaAttiva()
+                        Task { await negozio.sincronizza() }
+                    case .background:
+                        negozio.blocco.entraInBackground()
+                        Sincronizzazione.programma()
                     default: break
                     }
                 }

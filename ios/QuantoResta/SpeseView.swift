@@ -36,6 +36,7 @@ struct SpeseView: View {
             .background(Tema.fondo)
             .navigationTitle("Spese")
             .refreshable { await negozio.sincronizza() }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Occhio() } }
             .sheet(item: $daModificare) { m in NuovaSpesaView(originale: m) }
         }
     }
@@ -65,7 +66,7 @@ struct SpeseView: View {
                 }
             }
             Spacer(minLength: 8)
-            Text(Formato.euro(m.centesimi))
+            Cifra(centesimi: m.centesimi)
                 .monospacedDigit()
                 .foregroundStyle(m.centesimi < 0 ? Tema.testo : Tema.primario)
         }
@@ -78,7 +79,7 @@ struct SpeseView: View {
                 HStack {
                     Text(negozio.titolo(m)).lineLimit(1)
                     Spacer()
-                    Text(Formato.euro(m.centesimi)).monospacedDigit()
+                    Cifra(centesimi: m.centesimi).monospacedDigit()
                 }
                 Text(Mesi.breve(m.data)).font(.caption).foregroundStyle(Tema.testo2)
             } else if let t = v.testo {

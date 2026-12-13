@@ -66,7 +66,12 @@ final class Sincronizzazione {
                 UserDefaults.standard.set(host, forKey: Sincronizzazione.chiaveUltimoIndirizzo)
                 await a.conferma(ids: r.ricevuti)
                 await a.rifiuta(r.rifiutati)
-                if let riepilogo = r.riepilogo { await a.salvaRiepilogo(riepilogo) }
+                if var riepilogo = r.riepilogo {
+                    // La verifica del codice va nel portachiavi, non nel file dell'archivio.
+                    negozio.blocco.nuovoCodice(riepilogo.codice)
+                    riepilogo.codice = nil
+                    await a.salvaRiepilogo(riepilogo)
+                }
                 sincronizzatore.registraSuccesso()
                 negozio.contatto(Date())
                 await negozio.aggiorna()

@@ -52,7 +52,7 @@ struct RigaCifra: View {
                 Text(nota).font(.footnote).foregroundStyle(Tema.testo2)
             }
             Spacer(minLength: 8)
-            Text(Formato.euro(centesimi))
+            Cifra(centesimi: centesimi)
                 .monospacedDigit()
                 .fontWeight(grassetto ? .semibold : .regular)
                 .foregroundStyle(centesimi < 0 ? Tema.rosso : Tema.testo)

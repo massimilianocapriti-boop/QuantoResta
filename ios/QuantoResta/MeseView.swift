@@ -54,6 +54,7 @@ struct MeseView: View {
             .background(Tema.fondo)
             .navigationTitle(negozio.riepilogo.map { Mesi.esteso($0.mese.mese) } ?? "Quanto Resta")
             .refreshable { await negozio.sincronizza() }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Occhio() } }
             .sheet(isPresented: $nuovaSpesa) { NuovaSpesaView(originale: nil) }
             .sheet(isPresented: $collega) { CollegaView() }
         }
@@ -80,15 +81,19 @@ struct MeseView: View {
     func tiRestano(_ s: Stima) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Ti restano").font(.headline).foregroundStyle(Tema.suPrimario.opacity(0.85))
-            Text(Formato.euro(s.tiRestano))
+            Cifra(centesimi: s.tiRestano)
                 .font(.system(size: 40, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .minimumScaleFactor(0.5)
                 .lineLimit(1)
                 .foregroundStyle(Tema.suPrimario)
             if s.giorniRimasti > 0 {
-                Text("\(s.giorniRimasti == 1 ? "1 giorno" : "\(s.giorniRimasti) giorni") · \(Formato.euro(s.alGiorno))/giorno")
-                    .foregroundStyle(Tema.suPrimario.opacity(0.85))
+                HStack(spacing: 0) {
+                    Text(s.giorniRimasti == 1 ? "1 giorno · " : "\(s.giorniRimasti) giorni · ")
+                    Cifra(centesimi: s.alGiorno)
+                    Text("/giorno")
+                }
+                .foregroundStyle(Tema.suPrimario.opacity(0.85))
             }
         }
         .padding(18)

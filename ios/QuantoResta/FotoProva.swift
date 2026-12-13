@@ -19,13 +19,18 @@ enum FotoProva {
     }
 
     /// Un negozio con un archivio a parte, se l'app è stata lanciata per le foto.
+    /// "codice" mostra la schermata del codice (codice inventato 123456), "nascosti" gli importi nascosti.
     @MainActor
     static func negozio() -> Negozio? {
         guard scheda != nil else { return nil }
+        UserDefaults.standard.set(scheda == "nascosti", forKey: "nascondi")
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("foto-prova.json")
         try? FileManager.default.removeItem(at: file)
         let ora = adesso
-        return Negozio(archivio: Archivio(file: file, adesso: { ora }), conPortachiavi: false, adesso: { ora })
+        let codice = Riepilogo.Codice(sale: "AQ4bKDVCT1xpdoOQnaq3xA==", iterazioni: 1000,
+                                      verifica: "m6pXkn6dACiXrWuNJ82CR7pw6eFDomJ0qXSGrJPddJw=")
+        let blocco = Blocco(conPortachiavi: false, codice: scheda == "codice" ? codice : nil, bloccato: scheda == "codice")
+        return Negozio(archivio: Archivio(file: file, adesso: { ora }), conPortachiavi: false, adesso: { ora }, blocco: blocco)
     }
 
     @MainActor

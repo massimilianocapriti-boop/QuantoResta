@@ -6,3 +6,6 @@
 06-nuova-spesa-scuro|nuova|dark
 07-collega|collega|light
 08-collega-scuro|collega|dark
+09-codice|codice|light
+10-codice-scuro|codice|dark
+11-mese-nascosti|nascosti|light

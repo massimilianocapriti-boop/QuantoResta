@@ -46,6 +46,13 @@ enum Formato {
         return "Aggiornato dal PC il \(Mesi.breve(giorno(d))) alle \(ora(d))"
     }
 
+    /// "45 secondi", "1 minuto", "30 minuti".
+    static func durata(_ secondi: Int) -> String {
+        if secondi < 60 { return secondi == 1 ? "1 secondo" : "\(secondi) secondi" }
+        let minuti = (secondi + 59) / 60
+        return minuti == 1 ? "1 minuto" : "\(minuti) minuti"
+    }
+
     /// "Stima: 2 spese non ancora sul PC".
     static func stima(_ n: Int) -> String {
         n == 1 ? "Stima: 1 spesa non ancora sul PC" : "Stima: \(n) spese non ancora sul PC"

@@ -46,14 +46,16 @@ final class Negozio: ObservableObject {
 
     let archivio: Archivio
     let adesso: () -> Date
+    let blocco: Blocco
     private(set) lazy var sincronizzazione = Sincronizzazione(negozio: self)
 
     static let chiaveUltimoContatto = "ultimoContattoPC"
 
     /// `conPortachiavi` è falso solo per le foto di prova: niente PC, niente rete.
-    init(archivio: Archivio, conPortachiavi: Bool = true, adesso: @escaping () -> Date = { Date() }) {
+    init(archivio: Archivio, conPortachiavi: Bool = true, adesso: @escaping () -> Date = { Date() }, blocco: Blocco? = nil) {
         self.archivio = archivio
         self.adesso = adesso
+        self.blocco = blocco ?? Blocco(conPortachiavi: conPortachiavi)
         if conPortachiavi {
             collegamento = Portachiavi.leggi()
             let t = UserDefaults.standard.double(forKey: Negozio.chiaveUltimoContatto)
@@ -78,6 +80,7 @@ final class Negozio: ObservableObject {
     func scollega() {
         Portachiavi.cancella()
         UserDefaults.standard.removeObject(forKey: Sincronizzazione.chiaveUltimoIndirizzo)
+        blocco.nuovoCodice(nil)
         collegamento = nil
         stato = .maiCollegato
     }

@@ -52,6 +52,7 @@ targets:
         NSBonjourServices:
           - _quantoresta._tcp
         NSCameraUsageDescription: Per leggere il codice del PC
+        NSFaceIDUsageDescription: Per aprire Quanto Resta
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         BGTaskSchedulerPermittedIdentifiers:
