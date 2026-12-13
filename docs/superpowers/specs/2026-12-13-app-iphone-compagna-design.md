@@ -195,8 +195,16 @@ dicembre: collegati al Wi-Fi di casa per il mese nuovo". Le spese nuove si segna
     principale §8.3, piano 2).
 - **Un SMS che non si riesce a leggere** non diventa mai una spesa con un importo inventato. Resta
   come "SMS da controllare", con il testo, e l'utente scrive l'importo a mano.
-- **Il formato si scrive sugli SMS veri** che l'utente manda, con le cifre cambiate. Nei test vanno
-  solo SMS inventati con lo stesso formato.
+- **Il formato** (visto su SMS veri il 13/12/2026; qui e nei test solo esempi inventati):
+  `Nexi: richiesta autorizzazione EUR 12.34 05/01 18.30 - NEGOZIO ESEMPIO 12345678 - CITTA - verifica le spese della tua Carta 0000 su nexi.it o App Nexi Pay`
+  - il mittente è un numero: l'automazione filtra con "il messaggio contiene" `richiesta autorizzazione`;
+  - importo con il punto per i decimali; si accettano anche le migliaia (`1234.56`, `1,234.56`, `1.234,56`);
+  - data `gg/mm` senza anno e ora `hh.mm`: l'anno è quello del giorno in cui arriva l'SMS, o l'anno prima se
+    la data verrebbe dopo oggi;
+  - l'esercente è la prima parte dopo l'ora, senza il codice numerico del terminale in fondo; la seconda
+    parte (città o sito) va nella descrizione dopo l'esercente, non nei test con valori veri;
+  - le ultime cifre della carta non si salvano;
+  - un SMS Nexi di altro tipo (negata, storno, rimborso) va in "da controllare".
 
 ### Codice e Face ID
 
