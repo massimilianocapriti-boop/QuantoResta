@@ -5,7 +5,8 @@ final class RiepilogoTests: XCTestCase {
     func testIlFileComuneSiLegge() throws {
         let dati = try Data(contentsOf: fileComune("riepilogo.json"))
         let r = try JSONDecoder().decode(Riepilogo.self, from: dati)
-        struct SoloTiRestano: Decodable { struct M: Decodable { let tiRestano: Int64 }; let mese: M }
+        struct SoloMese: Decodable { let tiRestano: Int64 }
+        struct SoloTiRestano: Decodable { let mese: SoloMese }
         let atteso = try JSONDecoder().decode(SoloTiRestano.self, from: dati).mese.tiRestano
         XCTAssertEqual(r.mese.tiRestano, atteso)
         XCTAssertEqual(r.versione, 1)

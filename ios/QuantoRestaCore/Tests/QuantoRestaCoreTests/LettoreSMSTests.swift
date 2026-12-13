@@ -86,10 +86,13 @@ final class LettoreSMSTests: XCTestCase {
     }
 
     func testNienteCifreDellaCarta() throws {
+        // Solo i campi di testo: un numero come `modificato` può contenere "0000" per caso.
         let m = try XCTUnwrap(spesa(leggi(esempio, data(2027, 1, 5, 19))))
-        let testo = String(decoding: try JSONEncoder().encode(m), as: UTF8.self)
-        XCTAssertFalse(testo.contains("Carta"), testo)
-        XCTAssertFalse(testo.contains("0000"), testo)
-        XCTAssertFalse(testo.contains("nexi.it"), testo)
+        for testo in [m.id, m.data, m.descrizione, m.esercente, m.categoria, m.conto, m.tipo, m.portafoglio,
+                      m.fonte, m.chiave, m.nota, m.dispositivo].compactMap({ $0 }) {
+            XCTAssertFalse(testo.contains("Carta"), testo)
+            XCTAssertFalse(testo.contains("0000"), testo)
+            XCTAssertFalse(testo.contains("nexi.it"), testo)
+        }
     }
 }
