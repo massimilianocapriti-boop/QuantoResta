@@ -285,9 +285,12 @@ namespace QuantoResta.App
             return null;
         }
 
-        public static void Apri()
+        public static void Apri() { Apri(""); }
+
+        /// <summary>Apre la finestra su una vista, per esempio "#impostazioni".</summary>
+        public static void Apri(string vista)
         {
-            string url = "http://127.0.0.1:" + Program.Porta + "/";
+            string url = "http://127.0.0.1:" + Program.Porta + "/" + vista;
             string exe = TrovaBrowser();
             try
             {

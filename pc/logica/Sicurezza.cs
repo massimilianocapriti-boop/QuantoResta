@@ -39,6 +39,7 @@ namespace QuantoResta
                 case "operazioni":
                 case "copie":
                 case "saldi":
+                case "iphone": // il QR mostra la chiave del collegamento
                     return true;
                 case "movimenti":
                     if (p.Length != 2) return false;

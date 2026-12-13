@@ -89,6 +89,14 @@ namespace QuantoResta.Test
             T.Vero(!Sicurezza.RichiedeConferma("GET", "/api/saldi", ""), "leggere i saldi no");
         }
 
+        public static void TestIphoneChiedeIlCodice()
+        {
+            // Il collegamento mostra la chiave nel QR: collegare e scollegare chiedono il codice, guardare lo stato no.
+            T.Vero(Sicurezza.RichiedeConferma("POST", "/api/iphone/collega", ""), "collega");
+            T.Vero(Sicurezza.RichiedeConferma("POST", "/api/iphone/scollega", ""), "scollega");
+            T.Vero(!Sicurezza.RichiedeConferma("GET", "/api/iphone", ""), "stato del collegamento");
+        }
+
         public static void TestSenzaSessioneTuttoBloccato()
         {
             var s = Nuova();

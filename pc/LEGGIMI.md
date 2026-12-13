@@ -134,6 +134,10 @@ copie di sicurezza: se lo cancelli, il programma lo riscarica.
 L'app per iPhone passa al PC le spese segnate sul telefono e riceve il riepilogo del mese, solo sul
 Wi-Fi di casa e cifrate con la chiave del collegamento. Non c'è nessun server in mezzo.
 
+- **Collegare.** Dal menu dell'icona vicino all'orologio → **Collega iPhone**, oppure Impostazioni → iPhone →
+  "Collega iPhone". Compare un QR: sull'iPhone apri Quanto Resta, tocca "Collega il PC" e inquadralo.
+  Per collegare e per scollegare serve il codice di sblocco, perché il QR contiene la chiave.
+  "Mostra un codice nuovo" cambia la chiave: l'iPhone collegato prima va ricollegato.
 - **La porta.** Il PC ascolta l'iPhone sulla porta **47818**, solo quando un iPhone è collegato.
   La prima volta Windows chiede il permesso del firewall: scegli **solo reti private**.
 - **Il PC si fa trovare** con Bonjour (`_quantoresta._tcp`): se il router gli dà un indirizzo nuovo,
@@ -157,5 +161,7 @@ Wi-Fi di casa e cifrate con la chiave del collegamento. Non c'è nessun server i
 - Con `QUANTORESTA_PROVA=1` non fa copie di sicurezza e risponde su `127.0.0.1:47817`: la finestra vera
   non parla mai con un programma di prova. La porta per l'iPhone diventa `127.0.0.1:47819` (niente
   firewall e niente annuncio Bonjour) e il collegamento sta in `iphone-prova.json`.
+- Il QR si disegna con `web/qrcode.js`, la libreria qrcode-generator 1.4.4 di Kazuhiko Arase (licenza MIT),
+  copiata senza modifiche dal pacchetto npm.
 - La porta per l'iPhone risponde solo a `POST /iphone` con una busta AES-256-GCM (vedi
   `fixtures/iphone/LEGGIMI.md`); a tutto il resto risponde 400 senza corpo.

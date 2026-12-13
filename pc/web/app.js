@@ -2149,6 +2149,7 @@
         el('button', { type: 'button', class: 'link', onclick: async () => { await api('DELETE', '/api/regole/' + encodeURIComponent(g.id)); avviso('Regola eliminata'); mostra(); } }, 'Elimina'))) : el('p', { class: 'vuoto' }, 'Nessuna regola.'),
       erroreReg);
 
+    const sezIphone = await sezioneIphone();
     const programma = el('section', { class: 'scheda' }, el('p', { class: 'info' }, 'Versione del ' + (stato.versione || '—')), el('p', { class: 'info' }, 'Dati: ', stato.fileDati || '—'));
     const conTitolo = (testo, sezione, ...sopra) => { sezione.prepend(el('h2', null, testo), ...sopra); return sezione; };
     return {
@@ -2158,12 +2159,83 @@
           conTitolo('Quanto mettere da parte ogni mese', quota),
           conTitolo('Categorie', sezCat)),
         el('div', { class: 'colonna' },
+          conTitolo('iPhone', sezIphone),
           conTitolo('Codice di sblocco', sezCodice),
           conTitolo('Copia di sicurezza', copia),
           conTitolo('Buste paga', buste),
           conTitolo('Regole delle categorie', sezReg, el('p', { class: 'sotto' }, 'Quando la descrizione di un movimento contiene il testo, la categoria viene messa da sola.')),
           conTitolo('Programma', programma)))
     };
+  }
+
+  // ---------- Impostazioni → iPhone: collegamento con l'app per iPhone ----------
+  /** Millisecondi → "oggi alle 21:04", "ieri alle 9:30", "il 3 gennaio alle 18:12". */
+  function quandoContatto(ms) {
+    const d = new Date(ms), adesso = new Date();
+    const ora = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+    const stessoGiorno = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+    const ieri = new Date(adesso.getFullYear(), adesso.getMonth(), adesso.getDate() - 1);
+    if (stessoGiorno(d, adesso)) return 'oggi alle ' + ora;
+    if (stessoGiorno(d, ieri)) return 'ieri alle ' + ora;
+    const iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    return 'il ' + F.giorno(iso).replace(/^\S+ /, '') + ' alle ' + ora;
+  }
+
+  async function sezioneIphone() {
+    // Il titolo lo aggiunge vistaImpostazioni: qui si ridisegna solo il contenuto sotto.
+    const sez = el('section', { class: 'scheda scheda-iphone', id: 'iphone' });
+    const contenuto = el('div', { class: 'contenuto-iphone' });
+    sez.append(contenuto);
+    const errore = el('div', { class: 'campo-errore' });
+    const disegna = (stato, qr) => {
+      contenuto.replaceChildren();
+      if (qr) {
+        const q = qrcode(0, 'M');
+        q.addData(qr);
+        q.make();
+        const riquadro = el('div', { class: 'qr', 'data-qr': qr, role: 'img', 'aria-label': 'Codice QR per collegare l\'iPhone' });
+        riquadro.innerHTML = q.createSvgTag({ cellSize: 4, margin: 16, scalable: true });
+        contenuto.append(
+          el('div', { class: 'qr-e-passi' }, riquadro,
+            el('ol', { class: 'passi' },
+              el('li', null, 'Apri Quanto Resta sull\'iPhone'),
+              el('li', null, 'Tocca «Collega il PC»'),
+              el('li', null, 'Inquadra il codice'))),
+          el('p', { class: 'info' }, 'Il codice contiene la chiave del collegamento: non mostrarlo ad altri. Vale finché non ne crei uno nuovo o scolleghi.'));
+      } else if (stato.collegato) {
+        contenuto.append(el('p', null, 'iPhone collegato.'));
+      } else {
+        contenuto.append(el('p', null, 'Nessun iPhone collegato.'),
+          el('p', { class: 'info' }, 'Con l\'app Quanto Resta sull\'iPhone le spese segnate fuori casa e quelle degli SMS delle carte arrivano qui appena sei sul Wi-Fi di casa, cifrate. Nessun server in mezzo.'));
+      }
+      if (stato.collegato) {
+        contenuto.append(el('p', { class: 'info ultimo-contatto' }, stato.ultimoContatto
+          ? 'Ultimo collegamento: ' + quandoContatto(stato.ultimoContatto)
+          : 'L\'iPhone non si è ancora collegato.'));
+      }
+      contenuto.append(el('div', { class: 'azioni' },
+        el('button', { type: 'button', class: stato.collegato ? 'secondario' : 'principale', onclick: collega },
+          stato.collegato ? 'Mostra un codice nuovo' : 'Collega iPhone'),
+        stato.collegato ? el('button', { type: 'button', class: 'secondario', onclick: scollega }, 'Scollega') : null),
+        errore);
+    };
+    const collega = async () => {
+      errore.textContent = '';
+      try {
+        const r = await api('POST', '/api/iphone/collega');
+        disegna({ collegato: true, ultimoContatto: null }, r.qr);
+      } catch (e) { errore.textContent = e.message; }
+    };
+    const scollega = async () => {
+      errore.textContent = '';
+      try {
+        await api('POST', '/api/iphone/scollega');
+        avviso('iPhone scollegato');
+        disegna(await api('GET', '/api/iphone'), null);
+      } catch (e) { errore.textContent = e.message; }
+    };
+    disegna(await api('GET', '/api/iphone'), null);
+    return sez;
   }
 
   // ---------- aggiornamenti del programma ----------

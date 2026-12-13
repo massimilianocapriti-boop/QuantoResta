@@ -20,6 +20,7 @@ if not exist bin\aggiornamento mkdir bin\aggiornamento
   /resource:web\pagina.html,pagina.html ^
   /resource:web\stile.css,stile.css ^
   /resource:web\formato.js,formato.js ^
+  /resource:web\qrcode.js,qrcode.js ^
   /resource:web\app.js,app.js ^
   app\*.cs logica\*.cs
 if errorlevel 1 (echo Compilazione non riuscita. & exit /b 1)

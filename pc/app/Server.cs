@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -165,6 +166,7 @@ namespace QuantoResta.App
             { "/index.html", new[] { "pagina.html", "text/html; charset=utf-8" } },
             { "/stile.css", new[] { "stile.css", "text/css; charset=utf-8" } },
             { "/formato.js", new[] { "formato.js", "text/javascript; charset=utf-8" } },
+            { "/qrcode.js", new[] { "qrcode.js", "text/javascript; charset=utf-8" } },
             { "/app.js", new[] { "app.js", "text/javascript; charset=utf-8" } },
         };
 
@@ -220,6 +222,7 @@ namespace QuantoResta.App
             if (metodo == "GET" && solo == "/api/stato") { Invia(s, 200, TipoJson, Stato(token)); return; }
             var negato = Program.Sicurezza.Controlla(metodo, percorso, testoCorpo, token, DateTime.Now);
             if (negato != null) { Invia(s, negato.codice, TipoJson, negato.json); return; }
+            if (solo == "/api/iphone" || solo.StartsWith("/api/iphone/", StringComparison.Ordinal)) { Iphone(s, metodo, solo); return; }
             if (metodo == "POST" && solo == "/api/aggiorna")
             {
                 string errore = Aggiornamento.Avvia();
@@ -245,6 +248,68 @@ namespace QuantoResta.App
                 ThreadPool.QueueUserWorkItem(delegate { Program.LavoriPeriodici(); });
             else if (r.codice == 200 && metodo == "POST" && solo == "/api/titoli")
                 ThreadPool.QueueUserWorkItem(delegate { Program.AggiornaMercato(false); });
+        }
+
+        /// <summary>"Collega iPhone": stato, QR nuovo (la chiave vecchia smette di valere), Scollega.
+        /// Collega e Scollega chiedono il codice (Sicurezza.RichiedeConferma).</summary>
+        static void Iphone(Stream s, string metodo, string solo)
+        {
+            var c = Program.Collegamento;
+            var r = new Dictionary<string, object>();
+            if (metodo == "GET" && solo == "/api/iphone")
+            {
+                r["collegato"] = c.Attivo;
+                r["ultimoContatto"] = c.UltimoContatto;
+            }
+            else if (metodo == "POST" && solo == "/api/iphone/collega")
+            {
+                string[] indirizzi = Program.Prova ? new[] { "127.0.0.1" } : IndirizziDiCasa();
+                lock (Program.Blocco) r["qr"] = c.Nuovo(Environment.MachineName, indirizzi, Program.PortaPerIphone);
+                Program.AggiornaIphone();
+                Program.Registra("iPhone: nuovo collegamento (QR mostrato)");
+            }
+            else if (metodo == "POST" && solo == "/api/iphone/scollega")
+            {
+                lock (Program.Blocco) c.Scollega();
+                Program.AggiornaIphone();
+                Program.Registra("iPhone scollegato");
+            }
+            else { Invia(s, 404, TipoJson, Json.Scrivi(new Dictionary<string, object> { { "errore", "Pagina sconosciuta" } })); return; }
+            Invia(s, 200, TipoJson, Json.Scrivi(r));
+        }
+
+        /// <summary>Gli IPv4 privati delle schede di rete attive, senza loopback e schede virtuali; prima quelle con il router.</summary>
+        static string[] IndirizziDiCasa()
+        {
+            var con = new List<string>();
+            var senza = new List<string>();
+            try
+            {
+                foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (ni.OperationalStatus != OperationalStatus.Up) continue;
+                    if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback || ni.NetworkInterfaceType == NetworkInterfaceType.Tunnel) continue;
+                    string nome = (ni.Name + " " + ni.Description).ToLowerInvariant();
+                    if (nome.Contains("virtual") || nome.Contains("vethernet") || nome.Contains("hyper-v") || nome.Contains("vmware")
+                        || nome.Contains("virtualbox") || nome.Contains("wsl") || nome.Contains("bluetooth")) continue;
+                    var p = ni.GetIPProperties();
+                    bool router = false;
+                    foreach (var g in p.GatewayAddresses) if (g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any)) router = true;
+                    foreach (var u in p.UnicastAddresses)
+                    {
+                        if (u.Address.AddressFamily != AddressFamily.InterNetwork) continue;
+                        byte[] b = u.Address.GetAddressBytes();
+                        bool privato = b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168);
+                        if (!privato) continue;
+                        string ip = u.Address.ToString();
+                        if (con.Contains(ip) || senza.Contains(ip)) continue;
+                        (router ? con : senza).Add(ip);
+                    }
+                }
+            }
+            catch (Exception ex) { Program.Registra("Indirizzi di rete non letti: " + ex.Message); }
+            con.AddRange(senza);
+            return con.ToArray();
         }
 
         /// <summary>Cerca un titolo su Yahoo: esce solo il testo scritto nella ricerca.</summary>
