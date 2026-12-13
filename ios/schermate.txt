@@ -1,1 +1,6 @@
-01-avvio||light
+01-mese|mese|light
+02-mese-scuro|mese|dark
+03-spese|spese|light
+04-spese-scuro|spese|dark
+05-nuova-spesa|nuova|light
+06-nuova-spesa-scuro|nuova|dark

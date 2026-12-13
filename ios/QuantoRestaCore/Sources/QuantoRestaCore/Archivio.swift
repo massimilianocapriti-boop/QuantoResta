@@ -175,6 +175,12 @@ public actor Archivio {
 
     public func daControllare() -> [Voce] { c.voci }
 
+    /// L'utente toglie una riga di "Da controllare" (da solo il programma non lo fa mai).
+    public func togliVoce(id: String) {
+        c.voci.removeAll { $0.id == id }
+        salva()
+    }
+
     /// Il contatore della prossima richiesta: cresce sempre, anche dopo aver riaperto l'app.
     public func prossimoContatore() -> Int {
         c.contatore += 1

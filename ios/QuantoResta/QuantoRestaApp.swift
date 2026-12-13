@@ -3,16 +3,28 @@ import QuantoRestaCore
 
 @main
 struct QuantoRestaApp: App {
+    @StateObject private var negozio: Negozio
+
+    init() {
+        #if DEBUG
+        if let foto = FotoProva.negozio() {
+            _negozio = StateObject(wrappedValue: foto)
+            return
+        }
+        #endif
+        _negozio = StateObject(wrappedValue: Negozio(archivio: .principale))
+    }
+
     var body: some Scene {
         WindowGroup {
-            VStack(spacing: 12) {
-                Text("Quanto Resta")
-                    .font(.largeTitle.bold())
-                    .foregroundStyle(Color(red: 0x14 / 255, green: 0x52 / 255, blue: 0x4a / 255))
-                Text("Formato \(Versione.formato)")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
+            ContentView()
+                .environmentObject(negozio)
+                .task {
+                    #if DEBUG
+                    await FotoProva.prepara(negozio)
+                    #endif
+                    await negozio.aggiorna()
+                }
         }
     }
 }
