@@ -19,7 +19,7 @@ let package = Package(
         ),
         .testTarget(
             name: "QuantoRestaCoreTests",
-            dependencies: ["QuantoRestaCore"]
+            dependencies: ["QuantoRestaCore", .product(name: "Crypto", package: "swift-crypto")]
         )
     ]
 )
