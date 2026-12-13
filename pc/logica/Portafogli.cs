@@ -23,6 +23,13 @@ namespace QuantoResta
     {
         class Residuo { public Movimento carico; public long resto; }
 
+        /// <summary>Quanto resta dei prelievi (o delle ricariche) non ancora diviso in spese, in centesimi.</summary>
+        public static long DaDividere(List<Movimento> movimenti, string portafoglio)
+        {
+            string daDividere = portafoglio + "-da-dividere";
+            return Voci(movimenti, portafoglio).Where(v => v.inCategorie && v.categoria == daDividere).Sum(v => v.importo);
+        }
+
         public static List<VoceSpesa> Voci(List<Movimento> movimenti, string portafoglio, Func<Movimento, bool> eFissa = null)
         {
             string daDividere = portafoglio + "-da-dividere";

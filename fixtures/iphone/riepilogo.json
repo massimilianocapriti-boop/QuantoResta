@@ -1,0 +1,180 @@
+{
+  "versione": 1,
+  "pc": "PC-PROVA",
+  "ora": 1800010800000,
+  "oggi": "2027-01-15",
+  "mese": {
+    "mese": "2027-01",
+    "entrate": 180000,
+    "entrateStimate": false,
+    "messiDaParte": 0,
+    "spese": 6234,
+    "speseFisse": 0,
+    "speseVariabili": 6234,
+    "daPagare": 0,
+    "tiRestano": 173766,
+    "giorniRimasti": 17,
+    "alGiorno": 10221
+  },
+  "saldi": {
+    "conti": [
+      {
+        "conto": "bper",
+        "nome": "Conto BPER",
+        "tipo": "conto",
+        "seguito": true,
+        "centesimi": 325000
+      },
+      {
+        "conto": "nexi",
+        "nome": "Carta Nexi",
+        "tipo": "carta",
+        "seguito": true,
+        "centesimi": -1234
+      },
+      {
+        "conto": "bpercredito",
+        "nome": "Carta di credito BPER",
+        "tipo": "carta",
+        "seguito": false,
+        "centesimi": 0
+      },
+      {
+        "conto": "paypal",
+        "nome": "PayPal",
+        "tipo": "conto",
+        "seguito": false,
+        "centesimi": 0
+      },
+      {
+        "conto": "satispay",
+        "nome": "Satispay",
+        "tipo": "portafoglio",
+        "seguito": false,
+        "centesimi": 0
+      },
+      {
+        "conto": "contanti",
+        "nome": "Contanti",
+        "tipo": "portafoglio",
+        "seguito": true,
+        "centesimi": 3000
+      }
+    ],
+    "totale": 326766,
+    "qualcunoSeguito": true
+  },
+  "daDividere": {
+    "contanti": 3000,
+    "satispay": 0
+  },
+  "ultime": [
+    {
+      "id": "u-carta",
+      "data": "2027-01-14",
+      "centesimi": -1234,
+      "descrizione": "NEGOZIO ESEMPIO",
+      "categoria": null,
+      "conto": "nexi",
+      "tipo": "spesa",
+      "portafoglio": null,
+      "provvisorio": true,
+      "fonte": "iphone"
+    },
+    {
+      "id": "u-contanti",
+      "data": "2027-01-04",
+      "centesimi": -2000,
+      "descrizione": "Spesa in contanti",
+      "categoria": null,
+      "conto": "contanti",
+      "tipo": "portafoglio",
+      "portafoglio": "contanti",
+      "provvisorio": false,
+      "fonte": "iphone"
+    },
+    {
+      "id": "m-prelievo",
+      "data": "2027-01-03",
+      "centesimi": -5000,
+      "descrizione": "Prelievo",
+      "categoria": null,
+      "conto": "bper",
+      "tipo": "carico",
+      "portafoglio": "contanti",
+      "provvisorio": false,
+      "fonte": "manuale"
+    },
+    {
+      "id": "m-entrata",
+      "data": "2027-01-02",
+      "centesimi": 180000,
+      "descrizione": "Entrata di prova",
+      "categoria": null,
+      "conto": "bper",
+      "tipo": "entrata",
+      "portafoglio": null,
+      "provvisorio": false,
+      "fonte": "manuale"
+    }
+  ],
+  "categorie": [
+    {
+      "id": "spesa-alimentare",
+      "nome": "Spesa alimentare"
+    },
+    {
+      "id": "ristoranti",
+      "nome": "Ristoranti e bar"
+    },
+    {
+      "id": "bollette",
+      "nome": "Bollette"
+    },
+    {
+      "id": "casa",
+      "nome": "Casa"
+    },
+    {
+      "id": "auto",
+      "nome": "Auto e carburante"
+    },
+    {
+      "id": "trasporti",
+      "nome": "Trasporti"
+    },
+    {
+      "id": "salute",
+      "nome": "Salute"
+    },
+    {
+      "id": "abbigliamento",
+      "nome": "Abbigliamento"
+    },
+    {
+      "id": "tecnologia",
+      "nome": "Tecnologia"
+    },
+    {
+      "id": "abbonamenti",
+      "nome": "Abbonamenti"
+    },
+    {
+      "id": "svago",
+      "nome": "Svago e viaggi"
+    },
+    {
+      "id": "regali",
+      "nome": "Regali"
+    },
+    {
+      "id": "tasse",
+      "nome": "Tasse e commissioni"
+    },
+    {
+      "id": "altro",
+      "nome": "Altro"
+    }
+  ],
+  "codice": null
+}

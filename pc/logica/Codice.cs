@@ -138,6 +138,20 @@ namespace QuantoResta
             }
         }
 
+        /// <summary>Quello che serve all'iPhone per controllare lo stesso codice: {sale, iterazioni, verifica}; null se il codice non c'è.</summary>
+        public Dictionary<string, object> PerIphone()
+        {
+            lock (blocco)
+            {
+                if (f == null) return null;
+                var d = new Dictionary<string, object>();
+                d["sale"] = f.sale;
+                d["iterazioni"] = f.iterazioni;
+                d["verifica"] = f.verifica;
+                return d;
+            }
+        }
+
         public int SecondiDiAttesa(DateTime adesso)
         {
             lock (blocco) return f == null ? 0 : Attesa(adesso);

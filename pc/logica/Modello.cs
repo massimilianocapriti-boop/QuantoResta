@@ -177,7 +177,7 @@ namespace QuantoResta
         /// <summary>Nell'ordine del riquadro "Nei tuoi conti".</summary>
         public static readonly string[] Conti = { "bper", "nexi", "bpercredito", "paypal", "satispay", "contanti" };
         public static readonly string[] Portafogli = { "contanti", "satispay" };
-        public static readonly string[] Fonti = { "manuale", "busta", "bper", "nexi", "paypal", "satispay" };
+        public static readonly string[] Fonti = { "manuale", "busta", "bper", "nexi", "paypal", "satispay", "iphone", "sms" };
         public static readonly string[] TipiRisparmio = { "fondo", "polizza", "conto" };
         public static readonly string[] ModiRisparmio = { "valore", "quote" };
     }
