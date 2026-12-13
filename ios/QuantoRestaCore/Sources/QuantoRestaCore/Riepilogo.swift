@@ -1,7 +1,7 @@
 import Foundation
 
 /// Il riepilogo del mese che il PC manda al telefono (ApiIphone.cs, `ScambioIphone`).
-public struct Riepilogo: Codable, Equatable {
+public struct Riepilogo: Codable, Equatable, Sendable {
     public var versione: Int
     /// Il nome del PC.
     public var pc: String
@@ -33,7 +33,7 @@ public struct Riepilogo: Codable, Equatable {
     }
 
     /// Gli stessi numeri della Home del PC.
-    public struct Mese: Codable, Equatable {
+    public struct Mese: Codable, Equatable, Sendable {
         /// "aaaa-mm".
         public var mese: String
         public var entrate: Int64
@@ -65,7 +65,7 @@ public struct Riepilogo: Codable, Equatable {
     }
 
     /// Una riga di "Nei tuoi conti". Un conto non seguito ha `seguito` falso e il saldo non conta.
-    public struct Conto: Codable, Equatable {
+    public struct Conto: Codable, Equatable, Sendable {
         public var conto: String
         public var nome: String
         public var tipo: String
@@ -81,7 +81,7 @@ public struct Riepilogo: Codable, Equatable {
         }
     }
 
-    public struct Saldi: Codable, Equatable {
+    public struct Saldi: Codable, Equatable, Sendable {
         public var conti: [Conto]
         /// La somma dei conti seguiti.
         public var totale: Int64
@@ -95,7 +95,7 @@ public struct Riepilogo: Codable, Equatable {
     }
 
     /// Quanto resta da dividere dei prelievi e delle ricariche (centesimi positivi).
-    public struct DaDividere: Codable, Equatable {
+    public struct DaDividere: Codable, Equatable, Sendable {
         public var contanti: Int64
         public var satispay: Int64
 
@@ -105,7 +105,7 @@ public struct Riepilogo: Codable, Equatable {
         }
     }
 
-    public struct Categoria: Codable, Equatable {
+    public struct Categoria: Codable, Equatable, Sendable {
         public var id: String
         public var nome: String
 
@@ -115,7 +115,7 @@ public struct Riepilogo: Codable, Equatable {
         }
     }
 
-    public struct Codice: Codable, Equatable {
+    public struct Codice: Codable, Equatable, Sendable {
         /// Base64.
         public var sale: String
         public var iterazioni: Int

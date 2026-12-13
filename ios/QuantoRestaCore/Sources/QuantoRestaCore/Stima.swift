@@ -2,7 +2,7 @@ import Foundation
 
 /// Le cifre del mese mostrate sul telefono: quelle del riepilogo del PC, corrette con le spese
 /// del telefono che il PC non ha ancora.
-public struct Stima: Equatable {
+public struct Stima: Equatable, Sendable {
     public var tiRestano: Int64
     public var alGiorno: Int64
     public var giorniRimasti: Int

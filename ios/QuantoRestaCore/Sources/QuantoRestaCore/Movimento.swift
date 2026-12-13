@@ -2,7 +2,7 @@ import Foundation
 
 /// Una spesa o un'entrata, con gli stessi nomi JSON del PC (Modello.cs, `Movimento`).
 /// I campi opzionali vuoti non si scrivono nel JSON.
-public struct Movimento: Codable, Equatable, Identifiable {
+public struct Movimento: Codable, Equatable, Identifiable, Sendable {
     public var id: String
     /// Giorno "aaaa-mm-gg".
     public var data: String

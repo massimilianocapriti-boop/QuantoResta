@@ -2,11 +2,13 @@ import Foundation
 import Crypto
 
 /// Come è andata la lettura di un SMS.
-public enum EsitoSMS: Equatable {
+public enum EsitoSMS: Equatable, Sendable {
     /// Una spesa Nexi riconosciuta, pronta per la coda.
     case spesa(Movimento)
     /// Un SMS che non è una richiesta di autorizzazione Nexi: si mostra in "Da controllare".
     case daControllare(String)
+    /// Lo stesso SMS era già stato letto (solo da `Archivio.aggiungiSMS`).
+    case giaVisto
 }
 
 /// Trasforma gli SMS Nexi di richiesta autorizzazione in spese provvisorie.
