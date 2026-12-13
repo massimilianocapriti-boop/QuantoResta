@@ -1,0 +1,250 @@
+name: TestFlight iPhone
+
+# Firma l'app Quanto Resta per iPhone e la carica su TestFlight. Si avvia a mano dalla scheda
+# Actions ("Run workflow"). È il flusso di RitmoCoach senza la parte Apple Watch: i segreti sono
+# gli stessi (APPLE_TEAM_ID, APP_BUNDLE_ID, DIST_CERT_P12_BASE64, DIST_CERT_P12_PASSWORD,
+# PROFILE_IOS_BASE64, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8), ma nel repository QuantoResta.
+#
+# Ogni problema viene scritto anche come annotazione (::error::): si legge nel
+# riepilogo dell'esecuzione senza aprire i log.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: iphone-testflight
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    name: Firma e carica su TestFlight
+    # Mac con Xcode 27 (SDK iOS 27): da aprile 2027 Apple accetta solo build fatte con
+    # questo SDK (avviso ITMS-90725). Con "macos-latest", da fine novembre 2026 la sera
+    # nessun Mac si liberava entro 15 minuti e il lavoro veniva annullato.
+    runs-on: xcode-27
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v5
+
+      # Controlla tutti i segreti prima di usare minuti di compilazione.
+      # I valori incollati a mano vengono ripuliti da spazi e a capo, poi
+      # salvati in $RUNNER_TEMP/firma per i passi successivi.
+      - name: Controlla i segreti
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APP_BUNDLE_ID: ${{ secrets.APP_BUNDLE_ID }}
+          DIST_CERT_P12_BASE64: ${{ secrets.DIST_CERT_P12_BASE64 }}
+          DIST_CERT_P12_PASSWORD: ${{ secrets.DIST_CERT_P12_PASSWORD }}
+          PROFILE_IOS_BASE64: ${{ secrets.PROFILE_IOS_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -uo pipefail
+          dir="$RUNNER_TEMP/firma"
+          mkdir -p "$dir"
+          problems=0
+          err() { echo "::error::$*"; problems=$((problems + 1)); }
+          clean() { printf '%s' "$1" | tr -d '[:space:]'; }
+
+          missing=""
+          for name in APPLE_TEAM_ID APP_BUNDLE_ID DIST_CERT_P12_BASE64 DIST_CERT_P12_PASSWORD \
+                      PROFILE_IOS_BASE64 ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            if [ -z "$(clean "${!name}")" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Segreti mancanti o vuoti:$missing"
+            exit 1
+          fi
+
+          TEAM_ID=$(clean "$APPLE_TEAM_ID")
+          BUNDLE_ID=$(clean "$APP_BUNDLE_ID")
+          KEY_ID=$(clean "$ASC_KEY_ID")
+          ISSUER_ID=$(clean "$ASC_ISSUER_ID")
+          P12_PASSWORD=$(clean "$DIST_CERT_P12_PASSWORD")
+          for value in "$TEAM_ID" "$BUNDLE_ID" "$KEY_ID" "$ISSUER_ID" "$P12_PASSWORD"; do
+            echo "::add-mask::$value"
+          done
+
+          # Se un segreto contiene il proprio nome, GitHub nasconde quel nome con ***
+          # nei messaggi: uno spazio invisibile dopo la prima lettera lo lascia leggibile.
+          show() { printf '%s\xe2\x80\x8b%s' "${1:0:1}" "${1:1}"; }
+          for name in APPLE_TEAM_ID APP_BUNDLE_ID DIST_CERT_P12_BASE64 DIST_CERT_P12_PASSWORD \
+                      PROFILE_IOS_BASE64 ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            if [ "$(clean "${!name}")" = "$name" ]; then
+              err "Nel segreto $(show "$name") c'è scritto il suo nome: va incollato invece il contenuto del file con lo stesso nome."
+            fi
+          done
+          [[ "$P12_PASSWORD" =~ ^[0-9a-f]{32}$ ]] \
+            || err "$(show DIST_CERT_P12_PASSWORD) non valido: deve essere il contenuto del file con lo stesso nome (32 caratteri, numeri e lettere a-f)."
+          [[ "$TEAM_ID" =~ ^[A-Z0-9]{10}$ ]] \
+            || err "APPLE_TEAM_ID non valido: servono 10 caratteri, lettere maiuscole e numeri."
+          [[ "$BUNDLE_ID" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]] \
+            || err "APP_BUNDLE_ID non valido: deve essere nel formato it.nome.quantoresta."
+          [[ "$KEY_ID" =~ ^[A-Z0-9]{10}$ ]] \
+            || err "ASC_KEY_ID non valido: servono 10 caratteri, lettere maiuscole e numeri."
+          [[ "$ISSUER_ID" =~ ^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$ ]] \
+            || err "ASC_ISSUER_ID non valido: deve essere nel formato xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx."
+          if grep -q 'BEGIN PRIVATE KEY' <<<"$ASC_KEY_P8" && grep -q 'END PRIVATE KEY' <<<"$ASC_KEY_P8"; then
+            printf '%s\n' "$ASC_KEY_P8" | tr -d '\r' > "$dir/AuthKey.p8"
+          else
+            err "ASC_KEY_P8 incompleto: incolla tutto il file, dalla riga BEGIN PRIVATE KEY alla riga END PRIVATE KEY."
+          fi
+
+          if ! clean "$DIST_CERT_P12_BASE64" | base64 --decode > "$dir/cert.p12" 2>/dev/null \
+             || [ ! -s "$dir/cert.p12" ]; then
+            err "DIST_CERT_P12_BASE64 non valido: incolla di nuovo tutto il contenuto del file DIST_CERT_P12_BASE64."
+          fi
+          printf '%s' "$P12_PASSWORD" > "$dir/p12-password"
+
+          # Decodifica un profilo e controlla che sia per il bundle giusto.
+          check_profile() {
+            local secret="$1" label="$2" expected="$3"
+            local file="$dir/$label.mobileprovision" app_id
+            if ! clean "${!secret}" | base64 --decode > "$file" 2>/dev/null || [ ! -s "$file" ] \
+               || ! security cms -D -i "$file" > "$file.plist" 2>/dev/null; then
+              err "$secret non è un profilo valido: incolla di nuovo tutto il contenuto del file $secret."
+              return
+            fi
+            app_id=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$file.plist" 2>/dev/null || true)
+            if [ "$app_id" != "$TEAM_ID.$expected" ]; then
+              err "$secret è il profilo di '$app_id', ma serve quello di '$TEAM_ID.$expected': forse è il profilo di RitmoCoach?"
+            fi
+          }
+          check_profile PROFILE_IOS_BASE64 ios "$BUNDLE_ID"
+
+          if [ "$problems" -gt 0 ]; then exit 1; fi
+          {
+            echo "FIRMA_DIR=$dir"
+            echo "TEAM_ID=$TEAM_ID"
+            echo "BUNDLE_ID=$BUNDLE_ID"
+            echo "KEY_ID=$KEY_ID"
+            echo "ISSUER_ID=$ISSUER_ID"
+          } >> "$GITHUB_ENV"
+          echo "Segreti: tutti presenti e validi."
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Genera il progetto Xcode
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Installa certificato e profilo
+        run: |
+          set -Eeuo pipefail
+          trap 'echo "::error::Comando fallito alla riga $LINENO: $BASH_COMMAND"' ERR
+
+          # Portachiavi temporaneo con il certificato di distribuzione
+          KEYCHAIN="$RUNNER_TEMP/firma.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -base64 24)"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          echo "KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          if ! security import "$FIRMA_DIR/cert.p12" -P "$(cat "$FIRMA_DIR/p12-password")" \
+                 -A -t cert -f pkcs12 -k "$KEYCHAIN"; then
+            echo "::error::Il certificato non si apre: DIST_CERT_P12_PASSWORD e DIST_CERT_P12_BASE64 devono venire dalla stessa esecuzione di prepara-segreti.sh. Incollali di nuovo tutti e due."
+            exit 1
+          fi
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+
+          # Profili: installati con il loro UUID nelle cartelle dove Xcode li cerca
+          file="$FIRMA_DIR/ios.mobileprovision"
+          uuid=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$file.plist")
+          for d in "$HOME/Library/MobileDevice/Provisioning Profiles" \
+                   "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+            mkdir -p "$d"
+            cp "$file" "$d/$uuid.mobileprovision"
+          done
+          echo "IOS_PROFILE=$uuid" >> "$GITHUB_ENV"
+          echo "Certificato e profilo installati."
+
+      - name: Compila e archivia
+        run: |
+          set -Eeuo pipefail
+          trap 'echo "::error::Comando fallito alla riga $LINENO: $BASH_COMMAND"' ERR
+          log="$RUNNER_TEMP/archive.log"
+          if ! xcodebuild archive \
+              -quiet \
+              -project QuantoResta.xcodeproj \
+              -scheme QuantoResta \
+              -configuration Release \
+              -destination 'generic/platform=iOS' \
+              -archivePath "$RUNNER_TEMP/QuantoResta.xcarchive" \
+              DEVELOPMENT_TEAM="$TEAM_ID" \
+              APP_BUNDLE_ID="$BUNDLE_ID" \
+              IOS_PROFILE_SPECIFIER="$IOS_PROFILE" \
+              CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+              OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN" > "$log" 2>&1; then
+            { grep -E 'error:|error -|ERROR' "$log" | awk '!seen[$0]++' | head -n 15 \
+                | while IFS= read -r line; do echo "::error::${line//%/%25}"; done; } || true
+            echo "--- ultime righe ---"
+            tail -n 80 "$log"
+            exit 1
+          fi
+          cat "$log"
+
+          if [ ! -d "$RUNNER_TEMP/QuantoResta.xcarchive/Products/Applications/QuantoResta.app" ]; then
+            echo "::error::L'app non è dentro l'archivio"
+            exit 1
+          fi
+          echo "Archivio pronto, build numero $GITHUB_RUN_NUMBER."
+
+      - name: Carica su App Store Connect
+        run: |
+          set -Eeuo pipefail
+          trap 'echo "::error::Comando fallito alla riga $LINENO: $BASH_COMMAND"' ERR
+          KEY_PATH="$RUNNER_TEMP/AuthKey_$KEY_ID.p8"
+          cp "$FIRMA_DIR/AuthKey.p8" "$KEY_PATH"
+
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>$BUNDLE_ID</key><string>$IOS_PROFILE</string>
+            </dict>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict>
+          </plist>
+          EOF
+
+          log="$RUNNER_TEMP/export.log"
+          if ! xcodebuild -exportArchive \
+              -archivePath "$RUNNER_TEMP/QuantoResta.xcarchive" \
+              -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+              -exportPath "$RUNNER_TEMP/export" \
+              -allowProvisioningUpdates \
+              -authenticationKeyPath "$KEY_PATH" \
+              -authenticationKeyID "$KEY_ID" \
+              -authenticationKeyIssuerID "$ISSUER_ID" > "$log" 2>&1; then
+            { grep -E 'error|Error Domain|ITMS-|NSLocalizedDescription|NSLocalizedFailureReason' "$log" \
+                | awk '!seen[$0]++' | head -n 15 \
+                | while IFS= read -r line; do echo "::error::${line//%/%25}"; done; } || true
+            echo "--- ultime righe ---"
+            tail -n 80 "$log"
+            exit 1
+          fi
+          tail -n 20 "$log"
+          rm -f "$KEY_PATH"
+          echo "Caricata! Tra 10–30 minuti la build compare in App Store Connect → TestFlight."
+
+      - name: Pulizia
+        if: always()
+        run: |
+          if [ -n "${KEYCHAIN:-}" ]; then security delete-keychain "$KEYCHAIN" || true; fi
+          rm -rf "$RUNNER_TEMP/firma" "$RUNNER_TEMP"/AuthKey_*.p8

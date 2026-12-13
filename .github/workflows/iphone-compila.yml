@@ -1,0 +1,120 @@
+name: Compila iPhone
+
+# Compila l'app per iPhone su un Mac di GitHub, senza firma (non serve l'account Apple):
+# serve a scoprire subito gli errori nel codice. Poi la lancia nel simulatore con
+# l'argomento -fotoProva (dati inventati, solo nella versione Debug) e salva le foto
+# delle schermate nell'artefatto "foto-iphone".
+on:
+  push:
+    paths:
+      - "ios/**"
+      - "fixtures/iphone/**"
+      - ".github/workflows/iphone-compila.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: iphone-compila-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: App iPhone (senza firma) e foto dal simulatore
+    # Mac con Xcode 27 (SDK iOS 27), come RitmoCoach: da aprile 2027 Apple accetta solo
+    # build fatte con questo SDK.
+    runs-on: xcode-27
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Genera il progetto Xcode
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      # Gli errori vengono ripetuti come annotazioni (::error::).
+      - name: Compila per iPhone
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/build.log"
+          if ! xcodebuild build \
+              -quiet \
+              -project QuantoResta.xcodeproj \
+              -scheme QuantoResta \
+              -configuration Debug \
+              -destination 'generic/platform=iOS' \
+              -derivedDataPath build \
+              CODE_SIGNING_ALLOWED=NO > "$log" 2>&1; then
+            { grep -E 'error:|error -|ERROR' "$log" | sed "s|$GITHUB_WORKSPACE/||" | awk '!seen[$0]++' | head -n 25 \
+                | while IFS= read -r line; do echo "::error::${line//%/%25}"; done; } || true
+            echo "--- ultime righe ---"
+            tail -n 80 "$log"
+            exit 1
+          fi
+          tail -n 20 "$log"
+
+      - name: Compila per il simulatore
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/build-sim.log"
+          if ! xcodebuild build \
+              -quiet \
+              -project QuantoResta.xcodeproj \
+              -scheme QuantoResta \
+              -configuration Debug \
+              -destination 'generic/platform=iOS Simulator' \
+              -derivedDataPath build-sim \
+              CODE_SIGNING_ALLOWED=NO > "$log" 2>&1; then
+            { grep -E 'error:|error -|ERROR' "$log" | sed "s|$GITHUB_WORKSPACE/||" | awk '!seen[$0]++' | head -n 25 \
+                | while IFS= read -r line; do echo "::error::${line//%/%25}"; done; } || true
+            echo "--- ultime righe ---"
+            tail -n 80 "$log"
+            exit 1
+          fi
+
+      # Ogni riga di schermate.txt è "nome|argomenti|aspetto": l'app parte con -fotoProva più
+      # gli argomenti, in chiaro o in scuro, e si fotografa la schermata.
+      - name: Foto delle schermate nel simulatore
+        run: |
+          set -Eeuo pipefail
+          trap 'echo "::error::Foto: comando fallito alla riga $LINENO: $BASH_COMMAND"' ERR
+          app=$(find build-sim/Build/Products -maxdepth 2 -name 'QuantoResta.app' -type d | head -n 1)
+          [ -n "$app" ] || { echo "::error::Non trovo QuantoResta.app compilata per il simulatore"; exit 1; }
+          bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
+          udid=$(xcrun simctl list -j devices available | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)["devices"]
+          for runtime in sorted(d, reverse=True):
+              if "iOS" not in runtime: continue
+              for dev in d[runtime]:
+                  if dev["name"].startswith("iPhone") and "Pro Max" not in dev["name"] and "Plus" not in dev["name"]:
+                      print(dev["udid"]); sys.exit(0)
+          ')
+          [ -n "$udid" ] || { echo "::error::Nessun simulatore iPhone disponibile"; exit 1; }
+          xcrun simctl boot "$udid" || true
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 || true
+          xcrun simctl install "$udid" "$app"
+          mkdir -p "$GITHUB_WORKSPACE/foto-iphone"
+          while IFS='|' read -r nome argomenti aspetto; do
+            [ -z "$nome" ] && continue
+            xcrun simctl ui "$udid" appearance "${aspetto:-light}"
+            xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
+            # shellcheck disable=SC2086
+            xcrun simctl launch "$udid" "$bundle" -fotoProva $argomenti
+            sleep 6
+            xcrun simctl io "$udid" screenshot "$GITHUB_WORKSPACE/foto-iphone/$nome.png"
+            echo "Foto: $nome"
+          done < "$GITHUB_WORKSPACE/ios/schermate.txt"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: foto-iphone
+          path: foto-iphone
+          retention-days: 14

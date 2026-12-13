@@ -4,3 +4,7 @@ pc/test/bin/
 /file-prova/
 .superpowers/
 pc/app/Versione.cs
+ios/*.xcodeproj
+ios/build/
+ios/build-sim/
+.build/
