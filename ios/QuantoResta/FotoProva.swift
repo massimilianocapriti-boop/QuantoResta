@@ -2,7 +2,7 @@
 import Foundation
 import QuantoRestaCore
 
-/// Dati inventati per le foto del simulatore: si lancia l'app con `-fotoProva mese|spese|nuova|impostazioni`.
+/// Dati inventati per le foto del simulatore: si lancia l'app con `-fotoProva mese|spese|nuova|impostazioni|collega|codice|nascosti|sms`.
 /// Esiste solo nelle build di prova (Debug), mai in quella di TestFlight.
 enum FotoProva {
     static var scheda: String? { UserDefaults.standard.string(forKey: "fotoProva") }

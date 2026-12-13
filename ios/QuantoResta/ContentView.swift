@@ -37,7 +37,7 @@ struct ContentView: View {
         #if DEBUG
         switch FotoProva.scheda {
         case "spese": return .spese
-        case "impostazioni": return .impostazioni
+        case "impostazioni", "sms": return .impostazioni
         default: return .mese
         }
         #else
@@ -46,13 +46,14 @@ struct ContentView: View {
     }
 }
 
-/// Le impostazioni: il PC collegato, il codice e Face ID (gli SMS arrivano con il Task 12).
+/// Le impostazioni: il PC collegato, gli SMS delle carte, il codice e Face ID.
 struct ImpostazioniView: View {
     @EnvironmentObject var negozio: Negozio
     @EnvironmentObject var blocco: Blocco
     @State private var collega = false
     @State private var chiediScollega = false
     @State private var attivaFaceID = false
+    @State private var apriSMS = ImpostazioniView.smsIniziale
 
     var body: some View {
         NavigationStack {
@@ -70,6 +71,9 @@ struct ImpostazioniView: View {
                         Button("Collega il PC") { collega = true }
                     }
                 }
+                Section("Spese dagli SMS") {
+                    NavigationLink("SMS delle carte") { SMSView() }
+                }
                 Section("Codice di sblocco") {
                     if blocco.attivo {
                         Toggle("Apri con Face ID", isOn: Binding(
@@ -83,6 +87,7 @@ struct ImpostazioniView: View {
                 }
             }
             .navigationTitle("Impostazioni")
+            .navigationDestination(isPresented: $apriSMS) { SMSView() }
             .sheet(isPresented: $attivaFaceID) { BloccoView(scopo: .attivaFaceID) { attivaFaceID = false } }
             .sheet(isPresented: $collega) { CollegaView() }
             .confirmationDialog("Scollegare il PC?", isPresented: $chiediScollega, titleVisibility: .visible) {
@@ -91,6 +96,15 @@ struct ImpostazioniView: View {
                 Text("Le spese non ancora passate al PC restano sul telefono e partono quando lo ricolleghi.")
             }
         }
+    }
+
+    /// Solo per la foto di prova "sms": si apre direttamente la pagina degli SMS.
+    static var smsIniziale: Bool {
+        #if DEBUG
+        return FotoProva.scheda == "sms"
+        #else
+        return false
+        #endif
     }
 
     /// "Ultimo collegamento: oggi alle 21:04", come sul PC.

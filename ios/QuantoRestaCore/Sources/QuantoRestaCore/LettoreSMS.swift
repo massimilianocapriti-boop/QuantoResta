@@ -56,6 +56,19 @@ public enum LettoreSMS {
             eliminato: false))
     }
 
+    /// La frase che l'azione dei Comandi rapidi mostra dopo l'SMS: niente cifre della carta.
+    public static func risposta(_ esito: EsitoSMS) -> String {
+        switch esito {
+        case .spesa(let m):
+            let chi = m.esercente.map { " " + $0 } ?? ""
+            return "Spesa segnata: " + Euro.testo(-m.centesimi) + chi
+        case .daControllare:
+            return "SMS da controllare"
+        case .giaVisto:
+            return "SMS già segnato"
+        }
+    }
+
     /// L'impronta SHA-256 esadecimale del testo senza spazi in testa e in coda (come la `chiave` del PC).
     public static func chiave(_ testo: String) -> String {
         let pulito = testo.trimmingCharacters(in: .whitespacesAndNewlines)
