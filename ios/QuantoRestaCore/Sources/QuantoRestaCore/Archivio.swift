@@ -126,7 +126,7 @@ public actor Archivio {
     /// Le spese da mandare al PC, anche quelle eliminate dopo la partenza.
     public func coda() -> [Movimento] {
         riprova()
-        c.coda.map { $0.movimento }
+        return c.coda.map { $0.movimento }
     }
 
     /// Da chiamare subito prima di mandare la richiesta con queste spese.
