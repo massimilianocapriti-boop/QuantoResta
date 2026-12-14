@@ -58,6 +58,13 @@ final class SincronizzatoreTests: XCTestCase {
         XCTAssertNil(s.messaggio)
     }
 
+    func testRifiutiRipresiDopoIlRiavvio() {
+        var s = Sincronizzatore(rifiutiDiFila: 2)
+        XCTAssertNil(s.messaggio)
+        s.registraRifiuto()
+        XCTAssertEqual(s.messaggio, Sincronizzatore.messaggioRifiuti)
+    }
+
     func testRicollegaTieneLaCoda() async throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("archivio-\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: file) }

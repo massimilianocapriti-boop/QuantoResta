@@ -78,11 +78,18 @@ final class LettoreSMSTests: XCTestCase {
         for t in [negata, "Ciao, ci vediamo alle 8", esempio.replacingOccurrences(of: "12.34", with: "0.00"),
                   esempio.replacingOccurrences(of: "05/01", with: "31/02")] {
             if case .daControllare(let testo) = leggi(t, data(2027, 1, 5, 19)) {
-                XCTAssertEqual(testo, t)
+                XCTAssertEqual(testo, t.replacingOccurrences(of: "Carta 0000", with: "Carta ••••"))
             } else {
                 XCTFail("doveva essere da controllare: \(t)")
             }
         }
+    }
+
+    func testSMSDaControllareSenzaCifreDellaCarta() {
+        let t = "Nexi: operazione negata EUR 12.34 05/01 18.30 - NEGOZIO ESEMPIO - verifica le spese della tua Carta 9876 su nexi.it o App Nexi Pay"
+        guard case .daControllare(let testo) = leggi(t, data(2027, 1, 5, 19)) else { return XCTFail("doveva essere da controllare") }
+        XCTAssertFalse(testo.contains("9876"), "le ultime cifre della carta non si salvano")
+        XCTAssertTrue(testo.contains("Carta ••••"))
     }
 
     func testNienteCifreDellaCarta() throws {

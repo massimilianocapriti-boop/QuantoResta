@@ -28,7 +28,9 @@ final class SMSTests: XCTestCase {
         let secondo = await a.aggiungiSMS(testo: sms.replacingOccurrences(of: "12.34", with: "5.00"), ricevuto: data(2027, 1, 5, 19))
         guard case .spesa = secondo else { return XCTFail("con il codice nel riepilogo: \(secondo)") }
         let letto = await a.riepilogo()
-        XCTAssertEqual(letto, r, "il riepilogo non si tocca")
+        var atteso = r
+        atteso.codice = nil // la verifica del codice va nel portachiavi
+        XCTAssertEqual(letto, atteso, "il riepilogo non si tocca")
         let coda = await a.coda()
         XCTAssertEqual(coda.count, 2)
     }

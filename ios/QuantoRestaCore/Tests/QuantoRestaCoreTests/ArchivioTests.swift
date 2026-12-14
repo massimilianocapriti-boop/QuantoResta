@@ -160,4 +160,95 @@ final class ArchivioTests: XCTestCase {
         XCTAssertTrue(coda.isEmpty)
         XCTAssertTrue(FileManager.default.fileExists(atPath: file.path + ".rotto"), "il file rovinato si mette da parte")
     }
+
+    // MARK: dalla revisione finale
+
+    func testFileCheNonSiLeggeNonSiSovrascrive() async throws {
+        let vecchio = Archivio(file: file)
+        await vecchio.aggiungi(spesa("a"))
+        let dati = try Data(contentsOf: file)
+        // Il file c'è ma non si legge (come prima del primo sblocco): al suo posto una cartella.
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+        let a = Archivio(file: file)
+        await a.aggiungi(spesa("b"))
+        var cartella: ObjCBool = false
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path, isDirectory: &cartella))
+        XCTAssertTrue(cartella.boolValue, "il file che non si legge non si sovrascrive")
+        // Il file torna leggibile: restano le spese di prima e quelle nuove.
+        try FileManager.default.removeItem(at: file)
+        try dati.write(to: file)
+        await a.aggiungi(spesa("c"))
+        let coda = await a.coda()
+        XCTAssertEqual(Set(coda.map { $0.id }), ["a", "b", "c"])
+        let riletta = await Archivio(file: file).coda()
+        XCTAssertEqual(Set(riletta.map { $0.id }), ["a", "b", "c"])
+    }
+
+    func testPreparaInvio() async {
+        let a = Archivio(file: file)
+        await a.aggiungi(spesa("a"))
+        let (coda, contatore) = await a.preparaInvio()
+        XCTAssertEqual(coda.map { $0.id }, ["a"])
+        XCTAssertEqual(contatore, 1)
+        // Cambiata dopo la partenza: la conferma della versione vecchia non la toglie.
+        var cambiata = spesa("a")
+        cambiata.centesimi = -700
+        let ok = await a.modifica(cambiata)
+        XCTAssertTrue(ok)
+        await a.conferma(ids: ["a"])
+        let resta = await a.coda()
+        XCTAssertEqual(resta.map { $0.centesimi }, [-700])
+        let (_, secondo) = await Archivio(file: file).preparaInvio()
+        XCTAssertEqual(secondo, 2)
+    }
+
+    func testRifiutoDiUnaVersioneGiaCorretta() async {
+        let a = Archivio(file: file)
+        await a.aggiungi(spesa("a"))
+        _ = await a.preparaInvio()
+        var corretta = spesa("a")
+        corretta.data = "2027-01-21"
+        _ = await a.modifica(corretta)
+        await a.rifiuta([Rifiuto(id: "a", errore: "Dati non validi: data sbagliata")])
+        let coda = await a.coda()
+        XCTAssertEqual(coda.map { $0.data }, ["2027-01-21"], "la versione corretta riparte")
+        let voci = await a.daControllare()
+        XCTAssertTrue(voci.isEmpty)
+    }
+
+    func testEliminaDiUnaSpesaGiaSulPC() async {
+        let a = Archivio(file: file)
+        await a.aggiungi(spesa("a"))
+        _ = await a.preparaInvio()
+        await a.conferma(ids: ["a"])
+        let tolta = await a.elimina(id: "a")
+        XCTAssertFalse(tolta, "già sul PC: il telefono non la può togliere")
+        await a.aggiungi(spesa("b"))
+        let tolta2 = await a.elimina(id: "b")
+        XCTAssertTrue(tolta2)
+    }
+
+    func testRiepilogoConCodice() async throws {
+        var r = try JSONDecoder().decode(Riepilogo.self, from: Data(contentsOf: fileComune("riepilogo.json")))
+        r.codice = Riepilogo.Codice(sale: "AQ4bKDVCT1xpdoOQnaq3xA==", iterazioni: 1000,
+                                    verifica: "m6pXkn6dACiXrWuNJ82CR7pw6eFDomJ0qXSGrJPddJw=")
+        let a = Archivio(file: file)
+        await a.aggiungi(spesa("a"))
+        await a.salvaRiepilogo(r)
+        let salvato = await a.riepilogo()
+        XCTAssertNotNil(salvato)
+        XCTAssertNil(salvato?.codice, "la verifica del codice va nel portachiavi, non nel file")
+        let testo = String(decoding: try Data(contentsOf: file), as: UTF8.self)
+        XCTAssertFalse(testo.contains("m6pXkn6dACiXrWuNJ82CR7pw6eFDomJ0qXSGrJPddJw="))
+        let protetto = await Archivio(file: file).riepilogoProtetto()
+        XCTAssertTrue(protetto, "si ricorda che quelle cifre stanno dietro il codice")
+        await a.dimenticaRiepilogo()
+        let dopo = await a.riepilogo()
+        XCTAssertNil(dopo)
+        let ancora = await a.riepilogoProtetto()
+        XCTAssertFalse(ancora)
+        let coda = await a.coda()
+        XCTAssertEqual(coda.count, 1, "le spese del telefono restano")
+    }
 }
