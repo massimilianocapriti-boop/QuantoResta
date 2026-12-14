@@ -26,7 +26,8 @@ public struct Sincronizzatore: Sendable {
 
     public private(set) var rifiutiDiFila = 0
 
-    public init() {}
+    /// `rifiutiDiFila` riprende il conto salvato dall'app, così vale anche tra un'apertura e l'altra.
+    public init(rifiutiDiFila: Int = 0) { self.rifiutiDiFila = rifiutiDiFila }
 
     /// `{"dispositivo","ora","contatore","richiesta":{"movimenti":[…],"riepilogo":true}}`.
     public func richiesta(coda: [Movimento], dispositivo: String, contatore: Int, ora: Date) -> Data {

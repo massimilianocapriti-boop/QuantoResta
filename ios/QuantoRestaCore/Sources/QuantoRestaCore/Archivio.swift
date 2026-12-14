@@ -48,10 +48,12 @@ public actor Archivio {
         var riepilogo: Riepilogo?
         /// Le impronte degli SMS già letti, per non segnarli due volte.
         var chiaviSMS: [String]
+        /// Il riepilogo è arrivato da un PC con il codice: senza la verifica nel portachiavi non si mostra.
+        var riepilogoProtetto: Bool?
 
         static func nuovo() -> Contenuto {
             Contenuto(versione: 1, dispositivo: UUID().uuidString, contatore: 0, coda: [], voci: [],
-                      riepilogo: nil, chiaviSMS: [])
+                      riepilogo: nil, chiaviSMS: [], riepilogoProtetto: nil)
         }
     }
 
@@ -97,9 +99,10 @@ public actor Archivio {
     }
 
     /// Toglie una spesa non confermata. Se era già partita resta in coda come `eliminato`,
-    /// così anche il PC la toglie.
-    public func elimina(id: String) {
-        guard let i = indice(id) else { return }
+    /// così anche il PC la toglie. Falso se non è (più) in coda: è già sul PC.
+    @discardableResult
+    public func elimina(id: String) -> Bool {
+        guard let i = indice(id) else { return false }
         if c.coda[i].partita {
             c.coda[i].movimento.modificato = modificatoNuovo(c.coda[i], proposto: 0)
             c.coda[i].movimento.eliminato = true
@@ -107,6 +110,7 @@ public actor Archivio {
             c.coda.remove(at: i)
         }
         salva()
+        return true
     }
 
     /// Le spese da mandare al PC, anche quelle eliminate dopo la partenza.
@@ -122,6 +126,18 @@ public actor Archivio {
             c.coda[i].modificatoPartito = c.coda[i].movimento.modificato
         }
         salva()
+    }
+
+    /// In un colpo solo: le spese da mandare, il contatore della richiesta (salvato prima di mandarla)
+    /// e le spese segnate come partite. Niente può cambiare la coda in mezzo.
+    public func preparaInvio() -> (coda: [Movimento], contatore: Int) {
+        c.contatore += 1
+        for i in c.coda.indices {
+            c.coda[i].partita = true
+            c.coda[i].modificatoPartito = c.coda[i].movimento.modificato
+        }
+        salva()
+        return (c.coda.map { $0.movimento }, c.contatore)
     }
 
     /// Il PC le ha ricevute: escono dalla coda, tranne quelle cambiate dopo la partenza.
@@ -166,12 +182,27 @@ public actor Archivio {
 
     // MARK: riepilogo, "Da controllare" e contatore
 
+    /// La verifica del codice non si salva qui (va nel portachiavi): resta solo il segno che c'era.
     public func salvaRiepilogo(_ r: Riepilogo) {
-        c.riepilogo = r
+        var senzaCodice = r
+        senzaCodice.codice = nil
+        c.riepilogo = senzaCodice
+        c.riepilogoProtetto = r.codice != nil
         salva()
     }
 
     public func riepilogo() -> Riepilogo? { c.riepilogo }
+
+    /// Vero se le cifre del riepilogo vanno mostrate solo dopo il codice.
+    public func riepilogoProtetto() -> Bool { c.riepilogoProtetto ?? false }
+
+    /// Toglie le cifre del PC dal telefono (Scollega, o la verifica del codice è sparita);
+    /// le spese del telefono restano in coda.
+    public func dimenticaRiepilogo() {
+        c.riepilogo = nil
+        c.riepilogoProtetto = nil
+        salva()
+    }
 
     public func daControllare() -> [Voce] { c.voci }
 
