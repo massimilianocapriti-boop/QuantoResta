@@ -8,6 +8,18 @@ struct SMSView: View {
     @State private var prova: [String]? = SMSView.provaIniziale
 
     var body: some View {
+        ScrollViewReader { lettore in
+            elenco
+                .task {
+                    guard SMSView.vaiAllaProva else { return }
+                    try? await Task.sleep(nanoseconds: 400_000_000)
+                    lettore.scrollTo("prova", anchor: .top)
+                }
+        }
+        .navigationTitle("SMS delle carte")
+    }
+
+    var elenco: some View {
         List {
             Section {
                 Text("Ogni SMS di Nexi «richiesta autorizzazione» diventa una spesa provvisoria con la carta Nexi, senza aprire l'app, anche con il telefono bloccato. Le cifre della carta non si salvano.")
@@ -24,6 +36,7 @@ struct SMSView: View {
             }
             Section {
                 Button("Prova con un SMS di esempio") { prova = SMSView.leggiEsempio() }
+                    .id("prova")
                 if let righe = prova {
                     ForEach(righe, id: \.self) { Text($0) }
                 }
@@ -31,7 +44,6 @@ struct SMSView: View {
                 Text("La prova legge un SMS inventato e mostra cosa diventerebbe, senza salvarlo.")
             }
         }
-        .navigationTitle("SMS delle carte")
     }
 
     func passo(_ n: Int, _ testo: String) -> some View {
@@ -59,9 +71,18 @@ struct SMSView: View {
 
     static var provaIniziale: [String]? {
         #if DEBUG
-        return FotoProva.scheda == "sms" ? leggiEsempio(ricevuto: FotoProva.adesso) : nil
+        return FotoProva.scheda?.hasPrefix("sms") == true ? leggiEsempio(ricevuto: FotoProva.adesso) : nil
         #else
         return nil
+        #endif
+    }
+
+    /// Solo per la foto "sms-prova": scorre fino al risultato della prova.
+    static var vaiAllaProva: Bool {
+        #if DEBUG
+        return FotoProva.scheda == "sms-prova"
+        #else
+        return false
         #endif
     }
 }

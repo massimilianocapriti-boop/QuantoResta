@@ -37,7 +37,7 @@ struct ContentView: View {
         #if DEBUG
         switch FotoProva.scheda {
         case "spese": return .spese
-        case "impostazioni", "sms": return .impostazioni
+        case "impostazioni", "sms", "sms-prova": return .impostazioni
         default: return .mese
         }
         #else
@@ -101,7 +101,7 @@ struct ImpostazioniView: View {
     /// Solo per la foto di prova "sms": si apre direttamente la pagina degli SMS.
     static var smsIniziale: Bool {
         #if DEBUG
-        return FotoProva.scheda == "sms"
+        return FotoProva.scheda?.hasPrefix("sms") == true
         #else
         return false
         #endif

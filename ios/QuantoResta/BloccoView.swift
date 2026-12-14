@@ -53,6 +53,7 @@ struct BloccoView: View {
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Tema.fondo.ignoresSafeArea())
+        .tint(Tema.primario)
         .task { if scopo == .apri { await blocco.sbloccaConFaceID() } }
     }
 
@@ -78,6 +79,7 @@ struct BloccoView: View {
             Button { premi(t) } label: {
                 Text(t)
                     .font(.system(size: 30, weight: .regular, design: .rounded))
+                    .foregroundStyle(Tema.testo)
                     .frame(width: 72, height: 72)
                     .background(Tema.superficie, in: Circle())
                     .overlay(Circle().stroke(Tema.linea, lineWidth: 1))
