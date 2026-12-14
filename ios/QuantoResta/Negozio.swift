@@ -50,6 +50,7 @@ final class Negozio: ObservableObject {
     private(set) lazy var sincronizzazione = Sincronizzazione(negozio: self)
 
     static let chiaveUltimoContatto = "ultimoContattoPC"
+    static let giaSulPC = "Questa spesa è già sul PC: cambiala dal programma sul PC."
 
     /// `conPortachiavi` è falso solo per le foto di prova: niente PC, niente rete.
     init(archivio: Archivio, conPortachiavi: Bool = true, adesso: @escaping () -> Date = { Date() }, blocco: Blocco? = nil) {
@@ -73,16 +74,19 @@ final class Negozio: ObservableObject {
         UserDefaults.standard.removeObject(forKey: Sincronizzazione.chiaveUltimoIndirizzo)
         collegamento = d
         stato = .collegato
+        sincronizzazione.azzeraRifiuti()
         await sincronizza()
     }
 
-    /// Toglie il collegamento; le spese non ancora passate restano sul telefono.
-    func scollega() {
+    /// Toglie il collegamento e le cifre del PC; le spese non ancora passate restano sul telefono.
+    func scollega() async {
         Portachiavi.cancella()
         UserDefaults.standard.removeObject(forKey: Sincronizzazione.chiaveUltimoIndirizzo)
         blocco.nuovoCodice(nil)
         collegamento = nil
         stato = .maiCollegato
+        await archivio.dimenticaRiepilogo()
+        await aggiorna()
     }
 
     func contatto(_ d: Date) {
@@ -100,6 +104,11 @@ final class Negozio: ObservableObject {
 
     /// Rilegge l'archivio e rifà la stima.
     func aggiorna() async {
+        // Cifre del PC protette dal codice ma senza la verifica (telefono nuovo, portachiavi vuoto):
+        // non si mostrano finché il PC non la rimanda con il prossimo collegamento.
+        if blocco.codice == nil, await archivio.riepilogoProtetto() {
+            await archivio.dimenticaRiepilogo()
+        }
         let r = await archivio.riepilogo()
         let c = await archivio.coda()
         let v = await archivio.daControllare()
@@ -115,16 +124,21 @@ final class Negozio: ObservableObject {
         sincronizzazione.traPoco()
     }
 
-    func modifica(_ m: Movimento) async {
-        await archivio.modifica(m)
+    /// Falso se la spesa nel frattempo è passata al PC: allora si cambia dal PC.
+    @discardableResult
+    func modifica(_ m: Movimento) async -> Bool {
+        let ok = await archivio.modifica(m)
         await aggiorna()
-        sincronizzazione.traPoco()
+        if ok { sincronizzazione.traPoco() }
+        return ok
     }
 
-    func elimina(id: String) async {
-        await archivio.elimina(id: id)
+    @discardableResult
+    func elimina(id: String) async -> Bool {
+        let ok = await archivio.elimina(id: id)
         await aggiorna()
-        sincronizzazione.traPoco()
+        if ok { sincronizzazione.traPoco() }
+        return ok
     }
 
     func togliVoce(id: String) async {

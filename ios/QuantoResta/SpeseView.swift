@@ -5,6 +5,7 @@ import QuantoRestaCore
 struct SpeseView: View {
     @EnvironmentObject var negozio: Negozio
     @State private var daModificare: Movimento?
+    @State private var avviso: String?
 
     var body: some View {
         NavigationStack {
@@ -25,7 +26,12 @@ struct SpeseView: View {
                     ForEach(negozio.righe) { r in
                         riga(r).swipeActions {
                             if r.sulTelefono {
-                                Button("Elimina", role: .destructive) { Task { await negozio.elimina(id: r.id) } }
+                                Button("Elimina", role: .destructive) {
+                                    Task {
+                                        let ok = await negozio.elimina(id: r.id)
+                                        if !ok { avviso = Negozio.giaSulPC }
+                                    }
+                                }
                                 Button("Modifica") { daModificare = r.movimento }.tint(Tema.primario)
                             }
                         }
@@ -38,6 +44,9 @@ struct SpeseView: View {
             .refreshable { await negozio.sincronizza() }
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Occhio() } }
             .sheet(item: $daModificare) { m in NuovaSpesaView(originale: m) }
+            .alert(avviso ?? "", isPresented: Binding(get: { avviso != nil }, set: { if !$0 { avviso = nil } })) {
+                Button("OK", role: .cancel) {}
+            }
         }
     }
 

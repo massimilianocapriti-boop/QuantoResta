@@ -1,4 +1,5 @@
 import SwiftUI
+import AVFoundation
 import VisionKit
 import QuantoRestaCore
 
@@ -8,6 +9,9 @@ struct CollegaView: View {
     @Environment(\.dismiss) private var chiudi
     @State private var errore: String?
     @State private var inCorso = false
+    /// La fotocamera si può usare solo dopo il permesso: si chiede all'apertura di questa schermata.
+    @State private var fotocamera = CollegaView.fotocameraPronta
+    @State private var negata = false
 
     var body: some View {
         NavigationStack {
@@ -18,10 +22,20 @@ struct CollegaView: View {
                         passo(2, "Inquadra qui sotto il codice che compare sul PC.")
                         passo(3, "Il telefono e il PC devono essere sulla stessa rete Wi-Fi di casa.")
                     }
-                    if CollegaView.fotocamera {
+                    if fotocamera {
                         LettoreQR { testo in leggi(testo) }
                             .frame(height: 320)
                             .clipShape(RoundedRectangle(cornerRadius: 16))
+                    } else if negata {
+                        Riquadro {
+                            Label("La fotocamera è spenta per Quanto Resta.", systemImage: "camera")
+                                .font(.headline)
+                            Text("Per leggere il codice del PC accendila nelle Impostazioni dell'iPhone.")
+                                .foregroundStyle(Tema.testo2)
+                            Button("Apri Impostazioni") {
+                                if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
+                            }
+                        }
                     } else {
                         Riquadro {
                             Label("La fotocamera non è disponibile.", systemImage: "camera")
@@ -50,7 +64,19 @@ struct CollegaView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Annulla") { chiudi() } }
             }
+            .task { await chiediFotocamera() }
         }
+    }
+
+    /// Alla prima apertura iOS chiede il permesso; se l'utente l'ha negato, si spiega dove riaccenderla.
+    func chiediFotocamera() async {
+        guard DataScannerViewController.isSupported else { return }
+        if AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined {
+            _ = await AVCaptureDevice.requestAccess(for: .video)
+        }
+        let stato = AVCaptureDevice.authorizationStatus(for: .video)
+        negata = stato == .denied || stato == .restricted
+        fotocamera = CollegaView.fotocameraPronta
     }
 
     func passo(_ n: Int, _ testo: String) -> some View {
@@ -64,7 +90,7 @@ struct CollegaView: View {
         }
     }
 
-    static var fotocamera: Bool {
+    static var fotocameraPronta: Bool {
         DataScannerViewController.isSupported && DataScannerViewController.isAvailable
     }
 

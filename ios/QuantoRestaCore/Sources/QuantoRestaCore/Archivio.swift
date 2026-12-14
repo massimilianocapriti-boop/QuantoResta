@@ -63,22 +63,30 @@ public actor Archivio {
     private let fuso: TimeZone
     private let adesso: @Sendable () -> Date
     private var c: Contenuto
+    /// Il file c'è ma non si è potuto leggere (per esempio prima del primo sblocco del telefono):
+    /// non si riscrive finché non torna leggibile; intanto le novità restano qui e poi si uniscono.
+    private var nonLetto: Bool
+
+    enum Lettura { case letto(Contenuto), assente, illeggibile }
 
     public init(file: URL, fuso: TimeZone = .current, adesso: @escaping @Sendable () -> Date = { Date() }) {
-        let letto = Archivio.apri(file)
-        let contenuto = letto ?? Contenuto.nuovo()
+        let lettura = Archivio.apri(file)
+        var contenuto = Contenuto.nuovo()
+        if case .letto(let x) = lettura { contenuto = x }
         self.file = file
         self.fuso = fuso
         self.adesso = adesso
         self.c = contenuto
         self.dispositivo = contenuto.dispositivo
-        if letto == nil { Archivio.scrivi(contenuto, su: file) }
+        if case .illeggibile = lettura { nonLetto = true } else { nonLetto = false }
+        if case .assente = lettura { Archivio.scrivi(contenuto, su: file) }
     }
 
     // MARK: la coda
 
     /// Una spesa nuova segnata sul telefono (o la stessa, se l'id c'è già).
     public func aggiungi(_ m: Movimento) {
+        riprova()
         if let i = indice(m.id) {
             c.coda[i].movimento = m
         } else {
@@ -90,6 +98,7 @@ public actor Archivio {
     /// Cambia una spesa non ancora confermata; falso se non è (più) in coda.
     @discardableResult
     public func modifica(_ m: Movimento) -> Bool {
+        riprova()
         guard let i = indice(m.id) else { return false }
         var nuovo = m
         nuovo.modificato = modificatoNuovo(c.coda[i], proposto: m.modificato)
@@ -102,6 +111,7 @@ public actor Archivio {
     /// così anche il PC la toglie. Falso se non è (più) in coda: è già sul PC.
     @discardableResult
     public func elimina(id: String) -> Bool {
+        riprova()
         guard let i = indice(id) else { return false }
         if c.coda[i].partita {
             c.coda[i].movimento.modificato = modificatoNuovo(c.coda[i], proposto: 0)
@@ -115,11 +125,13 @@ public actor Archivio {
 
     /// Le spese da mandare al PC, anche quelle eliminate dopo la partenza.
     public func coda() -> [Movimento] {
+        riprova()
         c.coda.map { $0.movimento }
     }
 
     /// Da chiamare subito prima di mandare la richiesta con queste spese.
     public func segnaPartite(ids: [String]) {
+        riprova()
         let insieme = Set(ids)
         for i in c.coda.indices where insieme.contains(c.coda[i].movimento.id) {
             c.coda[i].partita = true
@@ -131,6 +143,7 @@ public actor Archivio {
     /// In un colpo solo: le spese da mandare, il contatore della richiesta (salvato prima di mandarla)
     /// e le spese segnate come partite. Niente può cambiare la coda in mezzo.
     public func preparaInvio() -> (coda: [Movimento], contatore: Int) {
+        riprova()
         c.contatore += 1
         for i in c.coda.indices {
             c.coda[i].partita = true
@@ -142,15 +155,19 @@ public actor Archivio {
 
     /// Il PC le ha ricevute: escono dalla coda, tranne quelle cambiate dopo la partenza.
     public func conferma(ids: [String]) {
+        riprova()
         let insieme = Set(ids)
         c.coda.removeAll { insieme.contains($0.movimento.id) && $0.modificatoPartito == $0.movimento.modificato }
         salva()
     }
 
-    /// Il PC le ha rifiutate: vanno in "Da controllare" e non ripartono.
+    /// Il PC le ha rifiutate: vanno in "Da controllare" e non ripartono (tranne quelle cambiate dopo la partenza).
     public func rifiuta(_ rifiuti: [Rifiuto]) {
+        riprova()
         for r in rifiuti {
             guard let i = indice(r.id) else { continue }
+            // Cambiata dopo la partenza: il rifiuto era per la versione vecchia, quella nuova riparte.
+            guard c.coda[i].modificatoPartito == c.coda[i].movimento.modificato else { continue }
             let m = c.coda.remove(at: i).movimento
             c.voci.append(Voce(id: UUID().uuidString, movimento: m, testo: nil, errore: r.errore, quando: ora()))
         }
@@ -161,6 +178,7 @@ public actor Archivio {
 
     /// Legge un SMS e lo mette in coda o in "Da controllare"; un SMS già visto non cambia niente.
     public func aggiungiSMS(testo: String, ricevuto: Date) -> EsitoSMS {
+        riprova()
         let chiave = LettoreSMS.chiave(testo)
         if c.chiaviSMS.contains(chiave) { return .giaVisto }
         let esito = LettoreSMS.leggi(testo, ricevuto: ricevuto, fuso: fuso, dispositivo: dispositivo, id: UUID().uuidString)
@@ -184,6 +202,7 @@ public actor Archivio {
 
     /// La verifica del codice non si salva qui (va nel portachiavi): resta solo il segno che c'era.
     public func salvaRiepilogo(_ r: Riepilogo) {
+        riprova()
         var senzaCodice = r
         senzaCodice.codice = nil
         c.riepilogo = senzaCodice
@@ -191,29 +210,41 @@ public actor Archivio {
         salva()
     }
 
-    public func riepilogo() -> Riepilogo? { c.riepilogo }
+    public func riepilogo() -> Riepilogo? {
+        riprova()
+        return c.riepilogo
+    }
 
     /// Vero se le cifre del riepilogo vanno mostrate solo dopo il codice.
-    public func riepilogoProtetto() -> Bool { c.riepilogoProtetto ?? false }
+    public func riepilogoProtetto() -> Bool {
+        riprova()
+        return c.riepilogoProtetto ?? false
+    }
 
     /// Toglie le cifre del PC dal telefono (Scollega, o la verifica del codice è sparita);
     /// le spese del telefono restano in coda.
     public func dimenticaRiepilogo() {
+        riprova()
         c.riepilogo = nil
         c.riepilogoProtetto = nil
         salva()
     }
 
-    public func daControllare() -> [Voce] { c.voci }
+    public func daControllare() -> [Voce] {
+        riprova()
+        return c.voci
+    }
 
     /// L'utente toglie una riga di "Da controllare" (da solo il programma non lo fa mai).
     public func togliVoce(id: String) {
+        riprova()
         c.voci.removeAll { $0.id == id }
         salva()
     }
 
     /// Il contatore della prossima richiesta: cresce sempre, anche dopo aver riaperto l'app.
     public func prossimoContatore() -> Int {
+        riprova()
         c.contatore += 1
         salva()
         return c.contatore
@@ -230,16 +261,54 @@ public actor Archivio {
         return e.partita ? base + Archivio.marginePC : base
     }
 
-    private func salva() { Archivio.scrivi(c, su: file) }
+    private func salva() {
+        guard !nonLetto else { return }
+        Archivio.scrivi(c, su: file)
+    }
 
-    /// Il contenuto del file; un file che non si legge si mette da parte come ".rotto".
-    static func apri(_ file: URL) -> Contenuto? {
-        guard let dati = try? Data(contentsOf: file) else { return nil }
-        if let c = try? JSONDecoder().decode(Contenuto.self, from: dati) { return c }
+    /// Se il file non si leggeva, riprova: appena si legge, unisce le novità tenute in memoria.
+    private func riprova() {
+        guard nonLetto else { return }
+        switch Archivio.apri(file) {
+        case .letto(let dalFile):
+            c = Archivio.unisci(dalFile, c)
+            nonLetto = false
+            salva()
+        case .assente:
+            nonLetto = false
+            salva()
+        case .illeggibile:
+            break
+        }
+    }
+
+    /// Il contenuto del file. Un file che c'è ma non si apre non si tocca; uno che si apre ma non si
+    /// capisce (rovinato) si mette da parte come ".rotto" e si riparte da capo.
+    static func apri(_ file: URL) -> Lettura {
+        guard FileManager.default.fileExists(atPath: file.path) else { return .assente }
+        guard let dati = try? Data(contentsOf: file) else { return .illeggibile }
+        if let c = try? JSONDecoder().decode(Contenuto.self, from: dati) { return .letto(c) }
         let rotto = URL(fileURLWithPath: file.path + ".rotto")
         try? FileManager.default.removeItem(at: rotto)
         try? FileManager.default.moveItem(at: file, to: rotto)
-        return nil
+        return .assente
+    }
+
+    /// Il contenuto del file più quello che si è aggiunto mentre il file non si leggeva.
+    static func unisci(_ f: Contenuto, _ m: Contenuto) -> Contenuto {
+        var u = f
+        let ids = Set(u.coda.map { $0.movimento.id })
+        u.coda += m.coda.filter { !ids.contains($0.movimento.id) }
+        let voci = Set(u.voci.map { $0.id })
+        u.voci += m.voci.filter { !voci.contains($0.id) }
+        for k in m.chiaviSMS where !u.chiaviSMS.contains(k) { u.chiaviSMS.append(k) }
+        if u.chiaviSMS.count > chiaviSMSAlMassimo { u.chiaviSMS.removeFirst(u.chiaviSMS.count - chiaviSMSAlMassimo) }
+        u.contatore = max(u.contatore, m.contatore)
+        if m.riepilogo != nil {
+            u.riepilogo = m.riepilogo
+            u.riepilogoProtetto = m.riepilogoProtetto
+        }
+        return u
     }
 
     static func scrivi(_ c: Contenuto, su file: URL) {

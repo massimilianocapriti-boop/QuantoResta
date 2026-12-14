@@ -34,6 +34,9 @@ struct NuovaSpesaView: View {
     @State private var giorno = Date()
     @State private var nota = ""
     @State private var errore: String?
+    /// L'id della spesa nuova si sceglie una volta sola: due tocchi su Salva non fanno due spese.
+    @State private var idNuovo = UUID().uuidString
+    @State private var salvando = false
     @FocusState private var sullImporto: Bool
 
     init(originale: Movimento?) {
@@ -116,7 +119,7 @@ struct NuovaSpesaView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Annulla") { chiudi() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Salva") { salva() }.fontWeight(.semibold) }
+                ToolbarItem(placement: .confirmationAction) { Button("Salva") { salva() }.fontWeight(.semibold).disabled(salvando) }
             }
             .onAppear { if importo.isEmpty { sullImporto = true } }
         }
@@ -138,6 +141,7 @@ struct NuovaSpesaView: View {
     }
 
     func salva() {
+        guard !salvando else { return }
         guard let centesimi = Euro.leggi(importo) else {
             errore = "Scrivi l'importo, per esempio 12,50"
             return
@@ -145,7 +149,7 @@ struct NuovaSpesaView: View {
         let (conto, tipo, portafoglio) = destinazione
         let testoNota = nota.trimmingCharacters(in: .whitespacesAndNewlines)
         let m = Movimento(
-            id: originale?.id ?? UUID().uuidString,
+            id: originale?.id ?? idNuovo,
             data: Formato.giorno(giorno),
             centesimi: modo == .entrata ? centesimi : -centesimi,
             descrizione: originale?.descrizione,
@@ -161,9 +165,17 @@ struct NuovaSpesaView: View {
             modificato: Formato.millisecondi(Date()),
             dispositivo: negozio.archivio.dispositivo,
             eliminato: false)
+        salvando = true
         Task {
-            if originale == nil { await negozio.aggiungi(m) } else { await negozio.modifica(m) }
-            chiudi()
+            if originale == nil {
+                await negozio.aggiungi(m)
+                chiudi()
+            } else if await negozio.modifica(m) {
+                chiudi()
+            } else {
+                errore = Negozio.giaSulPC
+                salvando = false
+            }
         }
     }
 }

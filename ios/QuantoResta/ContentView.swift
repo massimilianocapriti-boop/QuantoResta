@@ -91,7 +91,7 @@ struct ImpostazioniView: View {
             .sheet(isPresented: $attivaFaceID) { BloccoView(scopo: .attivaFaceID) { attivaFaceID = false } }
             .sheet(isPresented: $collega) { CollegaView() }
             .confirmationDialog("Scollegare il PC?", isPresented: $chiediScollega, titleVisibility: .visible) {
-                Button("Scollega", role: .destructive) { negozio.scollega() }
+                Button("Scollega", role: .destructive) { Task { await negozio.scollega() } }
             } message: {
                 Text("Le spese non ancora passate al PC restano sul telefono e partono quando lo ricolleghi.")
             }

@@ -7,10 +7,12 @@ import QuantoRestaCore
 final class Sincronizzazione {
     static let nonRaggiungibile = "PC non raggiungibile: le spese partono appena sei a casa"
     static let chiaveUltimoIndirizzo = "ultimoIndirizzoPC"
+    static let chiaveRifiuti = "rifiutiDiFila"
     static var idAttivita: String { (Bundle.main.bundleIdentifier ?? "quantoresta") + ".sincronizza" }
 
     unowned let negozio: Negozio
-    private var sincronizzatore = Sincronizzatore()
+    /// I rifiuti di fila si contano anche tra un'apertura e l'altra dell'app.
+    private var sincronizzatore = Sincronizzatore(rifiutiDiFila: UserDefaults.standard.integer(forKey: Sincronizzazione.chiaveRifiuti))
     private var inCorso = false
     private var prossima: Task<Void, Never>?
 
@@ -36,9 +38,8 @@ final class Sincronizzazione {
         defer { inCorso = false }
 
         let a = negozio.archivio
-        let coda = await a.coda()
-        let contatore = await a.prossimoContatore() // salvato prima di mandare
-        await a.segnaPartite(ids: coda.map { $0.id })
+        // Coda, contatore (salvato prima di mandare) e "partite" in un colpo solo.
+        let (coda, contatore) = await a.preparaInvio()
         let testo = sincronizzatore.richiesta(coda: coda, dispositivo: a.dispositivo, contatore: contatore, ora: Date())
         guard let busta = try? Busta.chiudi(testo, chiave: dati.chiave) else { return }
 
@@ -58,6 +59,7 @@ final class Sincronizzazione {
                 if stato == 400 {
                     // Il PC ha rifiutato la busta: ora del telefono sbagliata o collegamento vecchio.
                     sincronizzatore.registraRifiuto()
+                    salvaRifiuti()
                     if let m = sincronizzatore.messaggio { negozio.stato = .avviso(m) }
                     return
                 }
@@ -66,13 +68,13 @@ final class Sincronizzazione {
                 UserDefaults.standard.set(host, forKey: Sincronizzazione.chiaveUltimoIndirizzo)
                 await a.conferma(ids: r.ricevuti)
                 await a.rifiuta(r.rifiutati)
-                if var riepilogo = r.riepilogo {
-                    // La verifica del codice va nel portachiavi, non nel file dell'archivio.
+                if let riepilogo = r.riepilogo {
+                    // La verifica del codice va nel portachiavi; l'archivio la toglie dal file.
                     negozio.blocco.nuovoCodice(riepilogo.codice)
-                    riepilogo.codice = nil
                     await a.salvaRiepilogo(riepilogo)
                 }
                 sincronizzatore.registraSuccesso()
+                salvaRifiuti()
                 negozio.contatto(Date())
                 await negozio.aggiorna()
                 return
@@ -80,6 +82,16 @@ final class Sincronizzazione {
         }
         await negozio.aggiorna()
         negozio.stato = negozio.coda.contains { !$0.eliminato } ? .avviso(Sincronizzazione.nonRaggiungibile) : .collegato
+    }
+
+    /// Dopo un collegamento nuovo si riparte da zero rifiuti.
+    func azzeraRifiuti() {
+        sincronizzatore.registraSuccesso()
+        salvaRifiuti()
+    }
+
+    private func salvaRifiuti() {
+        UserDefaults.standard.set(sincronizzatore.rifiutiDiFila, forKey: Sincronizzazione.chiaveRifiuti)
     }
 
     /// Chiede a iOS di svegliare l'app ogni tanto per passare le spese anche senza aprirla.

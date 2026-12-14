@@ -17,13 +17,20 @@ public enum LettoreSMS {
     private static let testa = try! NSRegularExpression(
         pattern: #"^Nexi: richiesta autorizzazione EUR ([0-9][0-9.,]*) ([0-9]{1,2})/([0-9]{1,2}) ([0-9]{1,2})\.([0-9]{2}) - (.+)$"#,
         options: [.dotMatchesLineSeparators])
+    private static let cifreCarta = try! NSRegularExpression(pattern: #"(?i)(carta)\W{0,3}[*•xX]*[0-9]{3,}"#)
+
+    /// Il testo di un SMS da controllare senza le ultime cifre della carta ("Carta ••••").
+    static func senzaCifreCarta(_ t: String) -> String {
+        cifreCarta.stringByReplacingMatches(in: t, options: [], range: NSRange(t.startIndex..., in: t), withTemplate: "$1 ••••")
+    }
+
     private static let codiceInFondo = try! NSRegularExpression(pattern: #"\s+[0-9]{6,8}$"#)
 
     public static func leggi(_ testo: String, ricevuto: Date, fuso: TimeZone, dispositivo: String, id: String) -> EsitoSMS {
         let pulito = testo.trimmingCharacters(in: .whitespacesAndNewlines)
         let tutto = NSRange(pulito.startIndex..., in: pulito)
         guard let m = testa.firstMatch(in: pulito, options: [], range: tutto), m.numberOfRanges == 7 else {
-            return .daControllare(testo)
+            return .daControllare(senzaCifreCarta(testo))
         }
         func gruppo(_ i: Int) -> String {
             guard let r = Range(m.range(at: i), in: pulito) else { return "" }
@@ -33,7 +40,7 @@ public enum LettoreSMS {
               let giorno = Int(gruppo(2)), let mese = Int(gruppo(3)),
               let ora = Int(gruppo(4)), let minuto = Int(gruppo(5)), ora < 24, minuto < 60,
               let data = giornoDellaSpesa(giorno: giorno, mese: mese, ricevuto: ricevuto, fuso: fuso)
-        else { return .daControllare(testo) }
+        else { return .daControllare(senzaCifreCarta(testo)) }
 
         var parti: [String] = []
         for parte in gruppo(6).components(separatedBy: " - ") {
@@ -42,11 +49,11 @@ public enum LettoreSMS {
             if p.isEmpty || p.contains("Carta") || p.lowercased().contains("nexi.it") { continue }
             parti.append(p)
         }
-        guard let prima = parti.first else { return .daControllare(testo) }
+        guard let prima = parti.first else { return .daControllare(senzaCifreCarta(testo)) }
         let esercente = codiceInFondo.stringByReplacingMatches(
             in: prima, options: [], range: NSRange(prima.startIndex..., in: prima), withTemplate: "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !esercente.isEmpty else { return .daControllare(testo) }
+        guard !esercente.isEmpty else { return .daControllare(senzaCifreCarta(testo)) }
         let descrizione = ([esercente] + parti.dropFirst()).joined(separator: " · ")
 
         return .spesa(Movimento(
