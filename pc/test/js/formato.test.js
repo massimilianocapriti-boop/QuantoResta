@@ -83,3 +83,18 @@ test('numero all\'italiana', () => {
   assert.strictEqual(F.numero(0.1 + 0.2), '0,3');
   assert.strictEqual(F.numero(-0.0000001), '0');
 });
+
+test('leggiSaldo accetta lo zero (un conto vuoto), il meno e la casella vuota', () => {
+  assert.strictEqual(F.leggiSaldo('0'), 0);
+  assert.strictEqual(F.leggiSaldo('0,00'), 0);
+  assert.strictEqual(F.leggiSaldo('0.0'), 0);
+  assert.strictEqual(F.leggiSaldo('€ 0'), 0);
+  assert.strictEqual(F.leggiSaldo('-0'), 0);
+  assert.strictEqual(F.leggiSaldo('2.345,67'), 234567);
+  assert.strictEqual(F.leggiSaldo('-12,50'), -1250);
+  assert.strictEqual(F.leggiSaldo('− 3'), -300);
+  assert.strictEqual(F.leggiSaldo(''), undefined);
+  assert.strictEqual(F.leggiSaldo('   '), undefined);
+  assert.strictEqual(F.leggiSaldo('abc'), null);
+  assert.strictEqual(F.leggiSaldo('0,001'), null);
+});

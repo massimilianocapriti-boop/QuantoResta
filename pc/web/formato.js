@@ -30,6 +30,18 @@
     return c;
   }
 
+  /** Un saldo: come leggiEuro, ma accetta lo zero (un conto vuoto) e il meno davanti (conto in rosso).
+   *  undefined = casella vuota, null = cifra sbagliata. */
+  function leggiSaldo(testo) {
+    const t = String(testo === null || testo === undefined ? '' : testo).trim();
+    if (!t) return undefined;
+    const meno = /^[-−]/.test(t);
+    const resto = t.replace(/^[-−]\s*/, '');
+    if (/^(€\s*)?0+([.,]0{1,2})?(\s*€)?$/.test(resto)) return 0;
+    const c = leggiEuro(resto);
+    return c === null ? null : (meno ? -c : c);
+  }
+
   /** Quote e quantità: "1,5" → 1.5; "1.234,567" → 1234.567; "0.5" → 0.5; "1.234" → 1234 (punto e 3 cifre = migliaia,
    *  ma "0.123" è 0,123). Fino a 6 decimali. Null se il testo non è un numero positivo. */
   function leggiNumero(testo) {
@@ -104,7 +116,7 @@
     return { testo: 'Tra ' + n + ' giorni · ' + breve(scadenza), stato: '' };
   }
 
-  const Formato = { leggiEuro, leggiNumero, numero, euro, meseEsteso, giorno, breve, quando, MESI };
+  const Formato = { leggiEuro, leggiSaldo, leggiNumero, numero, euro, meseEsteso, giorno, breve, quando, MESI };
   if (typeof module !== 'undefined' && module.exports) module.exports = Formato;
   else radice.Formato = Formato;
 })(this);

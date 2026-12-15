@@ -687,14 +687,8 @@
   function campoSaldo(nome, attrs) {
     return el('input', Object.assign({ type: 'text', inputmode: 'decimal', class: 'importo-saldo', name: nome, placeholder: '0,00', autocomplete: 'off' }, attrs || {}));
   }
-  /** undefined = casella vuota, null = cifra sbagliata; accetta il meno davanti (conto in rosso). */
-  function leggiSaldo(testo) {
-    const t = String(testo || '').trim();
-    if (!t) return undefined;
-    const meno = /^[-−]/.test(t);
-    const c = F.leggiEuro(t.replace(/^[-−]\s*/, ''));
-    return c === null ? null : (meno ? -c : c);
-  }
+  // undefined = casella vuota, null = cifra sbagliata; accetta lo zero e il meno davanti.
+  const leggiSaldo = F.leggiSaldo;
 
   function riquadroConti(s) {
     const testa = el('div', { class: 'testa-scheda' }, el('h2', null, 'Nei tuoi conti'), el('span', { class: 'spazio' }),
