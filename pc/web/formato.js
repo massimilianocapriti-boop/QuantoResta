@@ -44,6 +44,14 @@
 
   /** Quote e quantità: "1,5" → 1.5; "1.234,567" → 1234.567; "0.5" → 0.5; "1.234" → 1234 (punto e 3 cifre = migliaia,
    *  ma "0.123" è 0,123). Fino a 6 decimali. Null se il testo non è un numero positivo. */
+  /** Una percentuale come "2,75%" o "2,75": il simbolo % è facoltativo; lo zero vale 0; null = sbagliata. */
+  function leggiPercentuale(testo) {
+    if (testo === null || testo === undefined) return null;
+    const s = String(testo).trim().replace(/\s*%$/, '');
+    if (/^0+(?:[.,]0*)?$/.test(s)) return 0;
+    return leggiNumero(s);
+  }
+
   function leggiNumero(testo) {
     if (testo === null || testo === undefined) return null;
     let s = String(testo).trim();
@@ -116,7 +124,7 @@
     return { testo: 'Tra ' + n + ' giorni · ' + breve(scadenza), stato: '' };
   }
 
-  const Formato = { leggiEuro, leggiSaldo, leggiNumero, numero, euro, meseEsteso, giorno, breve, quando, MESI };
+  const Formato = { leggiEuro, leggiSaldo, leggiNumero, leggiPercentuale, numero, euro, meseEsteso, giorno, breve, quando, MESI };
   if (typeof module !== 'undefined' && module.exports) module.exports = Formato;
   else radice.Formato = Formato;
 })(this);

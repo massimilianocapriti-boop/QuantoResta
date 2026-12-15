@@ -1613,9 +1613,10 @@
         // Interesse annuo: vuoto o 0 = il saldo non cresce; da 0 a 20 con al massimo 3 decimali.
         let t = null;
         const testoTasso = tasso.value.trim();
-        if (tipo === 'conto' && testoTasso && !/^0+(?:[.,]0*)?$/.test(testoTasso)) {
-          t = F.leggiNumero(testoTasso);
-          if (t === null || t > 20 || Math.abs(t * 1000 - Math.round(t * 1000)) > 1e-6) { errore.textContent = 'L\'interesse annuo deve essere tra 0 e 20%'; return false; }
+        if (tipo === 'conto' && testoTasso) {
+          t = F.leggiPercentuale(testoTasso);
+          if (t === null || t > 20 || Math.abs(t * 1000 - Math.round(t * 1000)) > 1e-6) { errore.textContent = 'L\'interesse annuo deve essere un numero tra 0 e 20, per esempio 2,5'; return false; }
+          if (t === 0) t = null;
         }
         const dati = Object.assign({}, r, {
           tasso: t,

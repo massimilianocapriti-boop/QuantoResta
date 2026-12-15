@@ -98,3 +98,15 @@ test('leggiSaldo accetta lo zero (un conto vuoto), il meno e la casella vuota', 
   assert.strictEqual(F.leggiSaldo('abc'), null);
   assert.strictEqual(F.leggiSaldo('0,001'), null);
 });
+
+test('leggiPercentuale accetta il simbolo % e lo zero', () => {
+  assert.strictEqual(F.leggiPercentuale('2,75%'), 2.75);
+  assert.strictEqual(F.leggiPercentuale('4,5 %'), 4.5);
+  assert.strictEqual(F.leggiPercentuale('2.25'), 2.25);
+  assert.strictEqual(F.leggiPercentuale('4'), 4);
+  assert.strictEqual(F.leggiPercentuale('0%'), 0);
+  assert.strictEqual(F.leggiPercentuale('0,00'), 0);
+  assert.strictEqual(F.leggiPercentuale('%'), null);
+  assert.strictEqual(F.leggiPercentuale('tre%'), null);
+  assert.strictEqual(F.leggiPercentuale(''), null);
+});
