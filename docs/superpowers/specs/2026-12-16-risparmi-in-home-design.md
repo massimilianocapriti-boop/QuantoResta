@@ -6,9 +6,12 @@ Risparmi.
 
 **Obiettivi**
 - Un riquadro "I tuoi risparmi" nella colonna sinistra della Home, subito sotto "Nei tuoi conti".
-- Una riga per ogni tipo presente, con il numero di voci tra parentesi e la somma dei valori:
-  "Fondi pensione (n)", "Conti deposito e libretti (n)", "Polizze e investimenti (n)", "Azioni (n)".
-  Ordine fisso: fondi, conti deposito, polizze, azioni. Un tipo senza voci non compare.
+- Ogni voce su una riga sua, con il suo nome e sotto il tipo ("Fondo pensione", "Conto deposito o
+  libretto", "Polizza o investimento"): prima i fondi pensione, poi i conti deposito, poi le polizze,
+  nell'ordine della pagina Risparmi. L'utente, il 16/12, dopo aver visto la prima versione con le voci
+  raggruppate per tipo, ha chiesto i fondi pensione separati e poi "si anche quelli" per i conti
+  deposito; le polizze seguono per coerenza (scelta mia: ora non ne ha). In fondo una riga sola
+  "Azioni (n)", con il numero di titoli posseduti.
 - In fondo "Totale dei risparmi": lo stesso numero della pagina Risparmi (`/api/risparmi` → `totale`).
 - Link "Vedi tutti" che porta a `#risparmi`.
 - Le voci senza valore sono scritte sotto ("«X» non ha ancora un valore: non entra nel totale"),

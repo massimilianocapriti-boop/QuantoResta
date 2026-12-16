@@ -719,8 +719,9 @@
     return el('section', { class: 'scheda scheda-risparmi' },
       el('div', { class: 'testa-scheda' }, el('h2', null, 'I tuoi risparmi'), el('span', { class: 'spazio' }),
         el('a', { class: 'vedi', href: '#risparmi' }, 'Vedi tutti')),
-      el('div', { class: 'elenco' }, x.gruppi.map((g) => el('div', { class: 'mov risparmio-riga', 'data-tipo': g.tipo },
-        el('span', { class: 'desc' }, el('b', null, g.nome + ' (' + g.quante + ')')),
+      el('div', { class: 'elenco' }, x.righe.map((g) => el('div', { class: 'mov risparmio-riga', 'data-tipo': g.tipo },
+        g.sotto ? el('span', { class: 'desc' }, el('b', null, g.nome), el('span', null, g.sotto))
+          : el('span', { class: 'desc' }, el('b', null, g.nome + ' (' + g.quante + ')')),
         cifraOTrattino(g.valore)))),
       el('div', { class: 'totale' }, el('span', null, 'Totale dei risparmi'), cifraOTrattino(x.totale)),
       x.senzaValore.length ? el('p', { class: 'sotto' }, x.senzaValore.map((n) => '«' + n + '»').join(', ')

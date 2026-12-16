@@ -124,28 +124,25 @@
     return { testo: 'Tra ' + n + ' giorni · ' + breve(scadenza), stato: '' };
   }
 
-  const GRUPPI_RISPARMIO = [['fondo', 'Fondi pensione'], ['conto', 'Conti deposito e libretti'], ['polizza', 'Polizze e investimenti']];
+  const TIPI_VOCE_RISPARMIO = [['fondo', 'Fondo pensione'], ['conto', 'Conto deposito o libretto'], ['polizza', 'Polizza o investimento']];
   /**
-   * La risposta di /api/risparmi raggruppata per la Home: una riga per tipo (fondi, conti deposito,
-   * polizze, azioni possedute) con quante voci ha e la somma dei valori; null se non c'è nessun risparmio.
+   * La risposta di /api/risparmi per la Home: ogni voce su una riga sua, con il tipo sotto il nome
+   * (prima i fondi pensione, poi i conti deposito, poi le polizze: richiesta del 16/12/2026), e in fondo
+   * una riga sola per le azioni possedute; null se non c'è nessun risparmio.
    */
   function riassuntoRisparmi(r) {
     const voci = r.voci || [];
     const possedute = ((r.azioni && r.azioni.righe) || []).filter((x) => x.quantita !== 0);
     if (!voci.length && !possedute.length) return null;
-    const somma = (valori) => valori.reduce((t, v) => (v === null || v === undefined ? t : (t || 0) + v), null);
-    const gruppi = [];
-    for (const [tipo, nome] of GRUPPI_RISPARMIO) {
-      const del = voci.filter((v) => v.tipo === tipo);
-      if (del.length) gruppi.push({ tipo, nome, quante: del.length, valore: somma(del.map((v) => v.valore)) });
+    const oNull = (c) => (c === undefined ? null : c);
+    const righe = [];
+    for (const [tipo, sotto] of TIPI_VOCE_RISPARMIO) {
+      for (const v of voci) if (v.tipo === tipo) righe.push({ tipo, nome: v.nome, sotto, valore: oNull(v.valore) });
     }
-    if (possedute.length) {
-      const valore = r.azioni.valore === undefined ? null : r.azioni.valore;
-      gruppi.push({ tipo: 'azioni', nome: 'Azioni', quante: possedute.length, valore });
-    }
+    if (possedute.length) righe.push({ tipo: 'azioni', nome: 'Azioni', quante: possedute.length, valore: oNull(r.azioni.valore) });
     const senzaValore = voci.filter((v) => v.valore === null || v.valore === undefined).map((v) => v.nome);
-    if (possedute.length && (r.azioni.valore === null || r.azioni.valore === undefined)) senzaValore.push('Azioni');
-    return { gruppi, totale: r.totale === undefined ? null : r.totale, senzaValore };
+    if (possedute.length && oNull(r.azioni.valore) === null) senzaValore.push('Azioni');
+    return { righe, totale: oNull(r.totale), senzaValore };
   }
 
   const Formato = { leggiEuro, leggiSaldo, leggiNumero, leggiPercentuale, riassuntoRisparmi, numero, euro, meseEsteso, giorno, breve, quando, MESI };

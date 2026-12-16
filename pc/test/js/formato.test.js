@@ -111,7 +111,7 @@ test('leggiPercentuale accetta il simbolo % e lo zero', () => {
   assert.strictEqual(F.leggiPercentuale(''), null);
 });
 
-test('riassuntoRisparmi raggruppa per tipo nell\'ordine fisso', () => {
+test('riassuntoRisparmi: ogni voce su una riga sua (fondi, conti deposito, polizze), poi le azioni', () => {
   const r = F.riassuntoRisparmi({
     voci: [
       { nome: 'Fondo A', tipo: 'fondo', valore: 100000 },
@@ -121,10 +121,11 @@ test('riassuntoRisparmi raggruppa per tipo nell\'ordine fisso', () => {
     azioni: { righe: [{ quantita: 3 }, { quantita: 0 }], valore: 9000 },
     totale: 209000
   });
-  assert.deepStrictEqual(r.gruppi, [
-    { tipo: 'fondo', nome: 'Fondi pensione', quante: 2, valore: 150000 },
-    { tipo: 'conto', nome: 'Conti deposito e libretti', quante: 1, valore: 20000 },
-    { tipo: 'polizza', nome: 'Polizze e investimenti', quante: 1, valore: 30000 },
+  assert.deepStrictEqual(r.righe, [
+    { tipo: 'fondo', nome: 'Fondo A', sotto: 'Fondo pensione', valore: 100000 },
+    { tipo: 'fondo', nome: 'Fondo C', sotto: 'Fondo pensione', valore: 50000 },
+    { tipo: 'conto', nome: 'Libretto D', sotto: 'Conto deposito o libretto', valore: 20000 },
+    { tipo: 'polizza', nome: 'Polizza B', sotto: 'Polizza o investimento', valore: 30000 },
     { tipo: 'azioni', nome: 'Azioni', quante: 1, valore: 9000 }]);
   assert.strictEqual(r.totale, 209000);
   assert.deepStrictEqual(r.senzaValore, []);
@@ -139,9 +140,10 @@ test('riassuntoRisparmi: voci senza valore e niente risparmi', () => {
     azioni: { righe: [], valore: null },
     totale: 1000
   });
-  assert.deepStrictEqual(r.gruppi, [
-    { tipo: 'fondo', nome: 'Fondi pensione', quante: 2, valore: 1000 },
-    { tipo: 'conto', nome: 'Conti deposito e libretti', quante: 1, valore: null }]);
+  assert.deepStrictEqual(r.righe, [
+    { tipo: 'fondo', nome: 'Fondo A', sotto: 'Fondo pensione', valore: 1000 },
+    { tipo: 'fondo', nome: 'Fondo nuovo', sotto: 'Fondo pensione', valore: null },
+    { tipo: 'conto', nome: 'Conto nuovo', sotto: 'Conto deposito o libretto', valore: null }]);
   assert.strictEqual(r.totale, 1000);
   assert.deepStrictEqual(r.senzaValore, ['Fondo nuovo', 'Conto nuovo']);
   assert.strictEqual(F.riassuntoRisparmi({ voci: [], azioni: { righe: [{ quantita: 0 }], valore: null }, totale: null }), null);
