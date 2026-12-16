@@ -493,7 +493,7 @@ input.codice-riserva { font-family: Consolas, "Cascadia Mono", monospace; font-s
 #blocca { margin-top: 6px; }
 
 /* saldi dei conti */
-.scheda-conti .conto-riga .cifra { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.scheda-conti .conto-riga .cifra, .scheda-risparmi .risparmio-riga .cifra { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .scheda-conti .conto-riga.non-seguito .desc b { color: var(--testo-2); font-weight: 500; }
 .scheda-conti .conto-riga button.link { flex: none; }
 .campi-saldo { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; margin-top: 4px; }

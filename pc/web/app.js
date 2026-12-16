@@ -647,14 +647,17 @@
   }
 
   async function vistaMese() {
-    const [r, daSistemare, elenco, ricorrenti, saldi] = await Promise.all([
+    const [r, daSistemare, elenco, ricorrenti, saldi, risparmi] = await Promise.all([
       api('GET', '/api/mese?m=' + meseScelto), api('GET', '/api/da-sistemare'),
-      api('GET', '/api/movimenti?m=' + meseScelto), api('GET', '/api/ricorrenti'), api('GET', '/api/saldi')]);
+      api('GET', '/api/movimenti?m=' + meseScelto), api('GET', '/api/ricorrenti'), api('GET', '/api/saldi'),
+      // Se il calcolo dei risparmi non risponde la Home si apre lo stesso, senza quel riquadro.
+      api('GET', '/api/risparmi').catch(() => null)]);
     const meseOggi = meseDi(oggi());
     const stato = meseScelto < meseOggi ? 'passato' : meseScelto > meseOggi ? 'futuro' : 'corrente';
     const sinistra = el('div', { class: 'colonna' },
       riquadroRestano(r, stato),
       stato === 'corrente' ? riquadroConti(saldi) : null,
+      stato === 'corrente' && risparmi ? riquadroRisparmi(F.riassuntoRisparmi(risparmi)) : null,
       daSistemare.length ? el('div', { class: 'da-sistemare' },
         el('span', { class: 'icona' }, icona('i-attenzione')),
         el('span', { class: 'testo' },
@@ -706,6 +709,22 @@
       el('button', { type: 'button', class: 'link', onclick: () => apriAllinea(c) }, c.seguito ? 'Allinea' : 'Imposta')));
     return el('section', { class: 'scheda scheda-conti' }, testa, el('div', { class: 'elenco' }, righe),
       el('div', { class: 'totale' }, el('span', null, 'Soldi tuoi oggi'), cifra(s.totale)));
+  }
+
+  // ---------- i risparmi nella Home (spec risparmi-in-home) ----------
+  // Una riga per tipo e lo stesso totale della pagina Risparmi; niente riquadro senza risparmi.
+  function riquadroRisparmi(x) {
+    if (!x) return null;
+    const cifraOTrattino = (c) => (c === null ? el('span', { class: 'cifra' }, '—') : cifra(c));
+    return el('section', { class: 'scheda scheda-risparmi' },
+      el('div', { class: 'testa-scheda' }, el('h2', null, 'I tuoi risparmi'), el('span', { class: 'spazio' }),
+        el('a', { class: 'vedi', href: '#risparmi' }, 'Vedi tutti')),
+      el('div', { class: 'elenco' }, x.gruppi.map((g) => el('div', { class: 'mov risparmio-riga', 'data-tipo': g.tipo },
+        el('span', { class: 'desc' }, el('b', null, g.nome + ' (' + g.quante + ')')),
+        cifraOTrattino(g.valore)))),
+      el('div', { class: 'totale' }, el('span', null, 'Totale dei risparmi'), cifraOTrattino(x.totale)),
+      x.senzaValore.length ? el('p', { class: 'sotto' }, x.senzaValore.map((n) => '«' + n + '»').join(', ')
+        + (x.senzaValore.length === 1 ? ' non ha' : ' non hanno') + ' ancora un valore: non entra nel totale.') : null);
   }
 
   function apriPartenza(s) {
