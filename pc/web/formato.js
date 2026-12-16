@@ -124,7 +124,31 @@
     return { testo: 'Tra ' + n + ' giorni · ' + breve(scadenza), stato: '' };
   }
 
-  const Formato = { leggiEuro, leggiSaldo, leggiNumero, leggiPercentuale, numero, euro, meseEsteso, giorno, breve, quando, MESI };
+  const GRUPPI_RISPARMIO = [['fondo', 'Fondi pensione'], ['conto', 'Conti deposito e libretti'], ['polizza', 'Polizze e investimenti']];
+  /**
+   * La risposta di /api/risparmi raggruppata per la Home: una riga per tipo (fondi, conti deposito,
+   * polizze, azioni possedute) con quante voci ha e la somma dei valori; null se non c'è nessun risparmio.
+   */
+  function riassuntoRisparmi(r) {
+    const voci = r.voci || [];
+    const possedute = ((r.azioni && r.azioni.righe) || []).filter((x) => x.quantita !== 0);
+    if (!voci.length && !possedute.length) return null;
+    const somma = (valori) => valori.reduce((t, v) => (v === null || v === undefined ? t : (t || 0) + v), null);
+    const gruppi = [];
+    for (const [tipo, nome] of GRUPPI_RISPARMIO) {
+      const del = voci.filter((v) => v.tipo === tipo);
+      if (del.length) gruppi.push({ tipo, nome, quante: del.length, valore: somma(del.map((v) => v.valore)) });
+    }
+    if (possedute.length) {
+      const valore = r.azioni.valore === undefined ? null : r.azioni.valore;
+      gruppi.push({ tipo: 'azioni', nome: 'Azioni', quante: possedute.length, valore });
+    }
+    const senzaValore = voci.filter((v) => v.valore === null || v.valore === undefined).map((v) => v.nome);
+    if (possedute.length && (r.azioni.valore === null || r.azioni.valore === undefined)) senzaValore.push('Azioni');
+    return { gruppi, totale: r.totale === undefined ? null : r.totale, senzaValore };
+  }
+
+  const Formato = { leggiEuro, leggiSaldo, leggiNumero, leggiPercentuale, riassuntoRisparmi, numero, euro, meseEsteso, giorno, breve, quando, MESI };
   if (typeof module !== 'undefined' && module.exports) module.exports = Formato;
   else radice.Formato = Formato;
 })(this);
