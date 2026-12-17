@@ -28,8 +28,12 @@ namespace QuantoResta.Test
             var d = Dati(M("2027-01-02", "spesa", "bper", -500));
             T.Vero(Saldi.Saldo(d, "bper", "2027-01-05") == null, "senza partenza il saldo è null");
             var r = Saldi.Elenco(d, "2027-01-05");
-            T.Uguale(6, r.conti.Count, "sei conti");
-            T.Uguale("bper,nexi,bpercredito,paypal,satispay,contanti", string.Join(",", r.conti.Select(c => c.conto)), "ordine dei conti");
+            T.Uguale(7, r.conti.Count, "sette conti");
+            T.Uguale("bper,revolut,nexi,bpercredito,paypal,satispay,contanti", string.Join(",", r.conti.Select(c => c.conto)), "ordine dei conti");
+            // Revolut (18/12/2026): il conto principale per pagare con la carta, separato dal conto deposito.
+            T.Uguale("Revolut", Riga(r, "revolut").nome, "nome di Revolut");
+            T.Uguale("conto", Riga(r, "revolut").tipo, "Revolut è un conto");
+            T.Vero(!Riga(r, "revolut").seguito, "Revolut non seguito");
             T.Vero(!Riga(r, "bper").seguito, "bper non seguito");
             T.Uguale(0L, r.totale, "totale");
             T.Vero(!r.qualcunoSeguito, "nessun conto seguito");

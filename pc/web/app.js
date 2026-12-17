@@ -4,7 +4,7 @@
 (function () {
   const F = window.Formato;
   const $ = (s, r) => (r || document).querySelector(s);
-  const CONTI = { bper: 'BPER', nexi: 'Nexi', bpercredito: 'Credito BPER', paypal: 'PayPal', satispay: 'Satispay', contanti: 'Contanti' };
+  const CONTI = { bper: 'BPER', revolut: 'Revolut', nexi: 'Nexi', bpercredito: 'Credito BPER', paypal: 'PayPal', satispay: 'Satispay', contanti: 'Contanti' };
   const FREQUENZE = { 1: 'Ogni mese', 2: 'Ogni 2 mesi', 3: 'Ogni 3 mesi', 6: 'Ogni 6 mesi', 12: 'Ogni anno' };
 
   // ---------- utilità ----------
@@ -680,6 +680,7 @@
   function suggerimentoSaldo(c) {
     switch (c.conto) {
       case 'bper': return 'Il saldo disponibile nell\'app della banca';
+      case 'revolut': return 'Il saldo del conto principale nell\'app Revolut, senza il conto deposito';
       case 'nexi': case 'bpercredito': return 'Quanto devi ancora pagare: speso e non ancora addebitato sul conto';
       case 'paypal': return 'Il saldo PayPal (di solito 0)';
       case 'satispay': return 'Il saldo nell\'app Satispay';
@@ -888,7 +889,7 @@
       onclick: () => { categoria = categoria === c.id ? null : c.id; disegnaGettoni(); }
     }, c.nome)));
     disegnaGettoni();
-    const bloccoConto = el('div', { hidden: true }, el('label', null, 'Carta'), segmenti([['bper', 'Bancomat BPER'], ['bpercredito', 'Credito BPER'], ['nexi', 'Nexi']], conto, (v) => { conto = v; }),
+    const bloccoConto = el('div', { hidden: true }, el('label', null, 'Carta'), segmenti([['bper', 'Bancomat BPER'], ['bpercredito', 'Credito BPER'], ['nexi', 'Nexi'], ['revolut', 'Revolut']], conto, (v) => { conto = v; }),
       el('p', { class: 'sotto' }, 'Resta "provvisoria" finché non importi i movimenti della banca: allora le due righe si uniscono.'));
     const bloccoCategoria = el('div', null, el('label', null, 'Categoria'), gettoni);
     const compila = (r) => {

@@ -34,6 +34,7 @@ namespace QuantoResta
             switch (conto)
             {
                 case "bper": return "Conto BPER";
+                case "revolut": return "Revolut";
                 case "nexi": return "Carta Nexi";
                 case "bpercredito": return "Carta di credito BPER";
                 case "paypal": return "PayPal";

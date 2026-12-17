@@ -26,6 +26,13 @@
         "centesimi": 325000
       },
       {
+        "conto": "revolut",
+        "nome": "Revolut",
+        "tipo": "conto",
+        "seguito": false,
+        "centesimi": 0
+      },
+      {
         "conto": "nexi",
         "nome": "Carta Nexi",
         "tipo": "carta",
