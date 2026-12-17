@@ -166,7 +166,29 @@
     };
   }
 
-  const Formato = { leggiEuro, leggiSaldo, leggiNumero, leggiPercentuale, riassuntoRisparmi, numero, euro, meseEsteso, giorno, breve, quando, MESI };
+  /**
+   * Il movimento di "Sposta soldi". da e a sono { tipo: 'conto' | 'risparmio', id, nome, portafoglio, carta }.
+   * Tra conti: giroconto (cambiano i due saldi) o carico verso contanti e Satispay (spesa "da dividere").
+   * Con un risparmio (18/12/2026): uno spostamento collegato, che conta in "Messi da parte" del mese
+   * e nel versato del risparmio; il segno è quello del conto (meno se i soldi escono, più se tornano).
+   */
+  function movimentoSposta(da, a, centesimi, data, nota) {
+    if (da.tipo === 'risparmio' && a.tipo === 'risparmio') throw new Error('Scegli almeno un conto');
+    if (da.id === a.id) throw new Error('Scegli due conti diversi');
+    const base = { data, centesimi: -centesimi, conto: da.id, nota, fonte: 'manuale' };
+    if (a.tipo === 'risparmio') {
+      return Object.assign(base, { tipo: 'spostamento', risparmio: a.id, descrizione: 'Messo da parte · ' + a.nome });
+    }
+    if (da.tipo === 'risparmio') {
+      return Object.assign(base, { centesimi, conto: a.id, tipo: 'spostamento', risparmio: da.id, descrizione: 'Ripreso da ' + da.nome });
+    }
+    if (a.portafoglio && !da.portafoglio) {
+      return Object.assign(base, { tipo: 'carico', portafoglio: a.id, descrizione: a.id === 'contanti' ? 'Prelievo' : 'Ricarica Satispay' });
+    }
+    return Object.assign(base, { tipo: 'giroconto', altroConto: a.id, descrizione: a.carta ? 'Pagamento ' + a.nome : da.nome + ' → ' + a.nome });
+  }
+
+  const Formato = { leggiEuro, leggiSaldo, leggiNumero, leggiPercentuale, riassuntoRisparmi, movimentoSposta, numero, euro, meseEsteso, giorno, breve, quando, MESI };
   if (typeof module !== 'undefined' && module.exports) module.exports = Formato;
   else radice.Formato = Formato;
 })(this);

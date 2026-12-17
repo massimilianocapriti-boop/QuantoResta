@@ -675,7 +675,6 @@
 
   // ---------- saldi dei conti (spec saldi-conti) ----------
   // "Ti restano" resta il conto del mese; qui ci sono i soldi veri, da allineare con la banca.
-  const portafoglioDi = (id) => id === 'contanti' || id === 'satispay';
 
   function suggerimentoSaldo(c) {
     switch (c.conto) {
@@ -813,18 +812,30 @@
   }
 
   function apriSposta(s) {
-    const nome = (id) => (s.conti.find((x) => x.conto === id) || { nome: id }).nome;
-    const opzioni = (scelto) => s.conti.map((c) => el('option', { value: c.conto, selected: c.conto === scelto }, c.nome));
+    // Conti e risparmi (18/12/2026): un risparmio ha il valore "r:<id>".
+    const voce = (valore) => {
+      if (valore.startsWith('r:')) {
+        const v = risparmiMenu.find((x) => x.id === valore.slice(2)) || { id: valore.slice(2), nome: valore.slice(2) };
+        return { tipo: 'risparmio', id: v.id, nome: v.nome };
+      }
+      const c = s.conti.find((x) => x.conto === valore) || { conto: valore, nome: valore, tipo: 'conto' };
+      return { tipo: 'conto', id: c.conto, nome: c.nome, portafoglio: c.tipo === 'portafoglio', carta: c.tipo === 'carta' };
+    };
+    const opzioni = (scelto) => [
+      el('optgroup', { label: 'Conti' }, s.conti.map((c) => el('option', { value: c.conto, selected: c.conto === scelto }, c.nome))),
+      risparmiMenu.length ? el('optgroup', { label: 'Risparmi' }, risparmiMenu.map((v) => el('option', { value: 'r:' + v.id }, v.nome))) : null];
     const da = el('select', { name: 'da' }, opzioni('bper'));
     const a = el('select', { name: 'a' }, opzioni('nexi'));
     const importo = el('input', { type: 'text', inputmode: 'decimal', class: 'importo', name: 'importo', placeholder: '0,00', autofocus: true, 'aria-label': 'Importo in euro' });
     const data = el('input', { type: 'date', name: 'data', value: oggi(), max: aggiungiGiorni(oggi(), 366) });
     const nota = el('input', { type: 'text', name: 'nota', placeholder: 'Facoltativa', maxlength: '200' });
     const spiega = el('p', { class: 'sotto' });
-    const eCarico = () => portafoglioDi(a.value) && !portafoglioDi(da.value);
     const aggiorna = () => {
-      spiega.textContent = eCarico()
-        ? (a.value === 'contanti' ? 'È un prelievo' : 'È una ricarica di Satispay') + ': conta subito come spesa «da dividere», come sempre. Le spese che segni dopo la dividono per categoria.'
+      const x = voce(da.value), y = voce(a.value);
+      spiega.textContent = x.tipo === 'risparmio' && y.tipo === 'risparmio' ? 'Scegli almeno un conto: tra due risparmi i soldi non si spostano da qui.'
+        : y.tipo === 'risparmio' ? 'Messo da parte: i soldi escono da «' + x.nome + '» e vanno in «' + y.nome + '». Contano in «Messi da parte» di questo mese.'
+        : x.tipo === 'risparmio' ? 'Ripresi dai risparmi: escono da «' + x.nome + '» e tornano su «' + y.nome + '». Tolgono da «Messi da parte» di questo mese.'
+        : y.portafoglio && !x.portafoglio ? (y.id === 'contanti' ? 'È un prelievo' : 'È una ricarica di Satispay') + ': conta subito come spesa «da dividere», come sempre. Le spese che segni dopo la dividono per categoria.'
         : 'Non è una spesa né un\'entrata: cambiano solo i due saldi. Per esempio l\'addebito della carta sul conto.';
     };
     da.addEventListener('change', aggiorna); a.addEventListener('change', aggiorna); aggiorna();
@@ -834,16 +845,12 @@
       el('label', null, 'Importo'), importo,
       el('div', { class: 'due' }, el('div', null, el('label', null, 'Data'), data), el('div', null, el('label', null, 'Nota'), nota))), {
       salva: async () => {
-        if (da.value === a.value) throw new Error('Scegli due conti diversi');
         const c = F.leggiEuro(importo.value);
         if (c === null || c <= 0) { importo.focus(); throw new Error('Importo non valido'); }
         if (!data.value) throw new Error('Scegli la data');
-        const m = { data: data.value, centesimi: -c, conto: da.value, nota: nota.value.trim() || null, fonte: 'manuale' };
-        if (eCarico()) Object.assign(m, { tipo: 'carico', portafoglio: a.value, descrizione: a.value === 'contanti' ? 'Prelievo' : 'Ricarica Satispay' });
-        else Object.assign(m, { tipo: 'giroconto', altroConto: a.value,
-          descrizione: a.value === 'nexi' || a.value === 'bpercredito' ? 'Pagamento ' + nome(a.value) : nome(da.value) + ' → ' + nome(a.value) });
+        const m = F.movimentoSposta(voce(da.value), voce(a.value), c, data.value, nota.value.trim() || null);
         await api('POST', '/api/movimenti', m);
-        avviso('Soldi spostati');
+        avviso(m.tipo !== 'spostamento' ? 'Soldi spostati' : m.centesimi < 0 ? 'Soldi messi da parte' : 'Soldi ripresi dai risparmi');
         mostra();
         return true;
       }

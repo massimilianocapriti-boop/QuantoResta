@@ -183,3 +183,36 @@ test('leggiNumero accetta fino a 8 decimali (le frazioni di azioni, difetto del 
   assert.strictEqual(F.leggiNumero('1,123456789'), null);
   assert.strictEqual(F.numero(3.14159265, 8), '3,14159265');
 });
+
+test('movimentoSposta: tra due conti, verso una carta e verso un portafoglio', () => {
+  const bper = { tipo: 'conto', id: 'bper', nome: 'Conto BPER', portafoglio: false, carta: false };
+  const nexi = { tipo: 'conto', id: 'nexi', nome: 'Carta Nexi', portafoglio: false, carta: true };
+  const rev = { tipo: 'conto', id: 'revolut', nome: 'Revolut', portafoglio: false, carta: false };
+  const contanti = { tipo: 'conto', id: 'contanti', nome: 'Contanti', portafoglio: true, carta: false };
+  const satispay = { tipo: 'conto', id: 'satispay', nome: 'Satispay', portafoglio: true, carta: false };
+  assert.deepStrictEqual(F.movimentoSposta(bper, rev, 5000, '2027-01-10', null),
+    { data: '2027-01-10', centesimi: -5000, conto: 'bper', nota: null, fonte: 'manuale', tipo: 'giroconto', altroConto: 'revolut', descrizione: 'Conto BPER → Revolut' });
+  assert.deepStrictEqual(F.movimentoSposta(bper, nexi, 10000, '2027-01-10', 'saldo'),
+    { data: '2027-01-10', centesimi: -10000, conto: 'bper', nota: 'saldo', fonte: 'manuale', tipo: 'giroconto', altroConto: 'nexi', descrizione: 'Pagamento Carta Nexi' });
+  assert.deepStrictEqual(F.movimentoSposta(bper, contanti, 2000, '2027-01-10', null),
+    { data: '2027-01-10', centesimi: -2000, conto: 'bper', nota: null, fonte: 'manuale', tipo: 'carico', portafoglio: 'contanti', descrizione: 'Prelievo' });
+  assert.deepStrictEqual(F.movimentoSposta(bper, satispay, 2000, '2027-01-10', null),
+    { data: '2027-01-10', centesimi: -2000, conto: 'bper', nota: null, fonte: 'manuale', tipo: 'carico', portafoglio: 'satispay', descrizione: 'Ricarica Satispay' });
+  assert.throws(() => F.movimentoSposta(bper, bper, 100, '2027-01-10', null), /Scegli due conti diversi/);
+});
+
+test('movimentoSposta: verso un risparmio e da un risparmio (18/12/2026)', () => {
+  const bper = { tipo: 'conto', id: 'bper', nome: 'Conto BPER', portafoglio: false, carta: false };
+  const contanti = { tipo: 'conto', id: 'contanti', nome: 'Contanti', portafoglio: true, carta: false };
+  const lib = { tipo: 'risparmio', id: 'ris-1', nome: 'Libretto di prova' };
+  const fondo = { tipo: 'risparmio', id: 'ris-2', nome: 'Fondo di prova' };
+  assert.deepStrictEqual(F.movimentoSposta(bper, lib, 10000, '2027-01-10', null),
+    { data: '2027-01-10', centesimi: -10000, conto: 'bper', nota: null, fonte: 'manuale', tipo: 'spostamento', risparmio: 'ris-1', descrizione: 'Messo da parte · Libretto di prova' });
+  assert.deepStrictEqual(F.movimentoSposta(lib, bper, 4000, '2027-01-11', 'per le vacanze'),
+    { data: '2027-01-11', centesimi: 4000, conto: 'bper', nota: 'per le vacanze', fonte: 'manuale', tipo: 'spostamento', risparmio: 'ris-1', descrizione: 'Ripreso da Libretto di prova' });
+  // Dai risparmi ai contanti non è un prelievo dal conto: è uno spostamento, senza spesa "da dividere".
+  assert.strictEqual(F.movimentoSposta(lib, contanti, 1000, '2027-01-11', null).tipo, 'spostamento');
+  assert.strictEqual(F.movimentoSposta(contanti, lib, 1000, '2027-01-11', null).tipo, 'spostamento');
+  assert.throws(() => F.movimentoSposta(lib, fondo, 100, '2027-01-10', null), /Scegli almeno un conto/);
+  assert.throws(() => F.movimentoSposta(lib, lib, 100, '2027-01-10', null), /Scegli almeno un conto/);
+});
