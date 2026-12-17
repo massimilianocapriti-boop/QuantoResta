@@ -127,8 +127,10 @@
   const TIPI_VOCE_RISPARMIO = [['fondo', 'Fondo pensione'], ['conto', 'Conto deposito o libretto'], ['polizza', 'Polizza o investimento']];
   /**
    * La risposta di /api/risparmi per la Home: ogni voce su una riga sua, con il tipo sotto il nome
-   * (prima i fondi pensione, poi i conti deposito, poi le polizze: richiesta del 16/12/2026), e in fondo
-   * una riga sola per le azioni possedute; null se non c'è nessun risparmio.
+   * (prima i fondi pensione, poi i conti deposito, poi le polizze: richiesta del 16/12/2026), poi ogni
+   * titolo posseduto con il suo nome e la sigla (17/12/2026); null se non c'è nessun risparmio.
+   * Se un titolo non ha il prezzo il programma toglie tutte le azioni dal totale: qui allora nessun
+   * titolo mostra la cifra, così la somma delle righe resta uguale al totale.
    */
   function riassuntoRisparmi(r) {
     const voci = r.voci || [];
@@ -139,9 +141,12 @@
     for (const [tipo, sotto] of TIPI_VOCE_RISPARMIO) {
       for (const v of voci) if (v.tipo === tipo) righe.push({ tipo, nome: v.nome, sotto, valore: oNull(v.valore) });
     }
-    if (possedute.length) righe.push({ tipo: 'azioni', nome: 'Azioni', quante: possedute.length, valore: oNull(r.azioni.valore) });
+    const azioniNelTotale = possedute.length > 0 && oNull(r.azioni.valore) !== null;
+    for (const t of possedute) {
+      righe.push({ tipo: 'azioni', nome: t.nome || t.sigla, sotto: 'Azione · ' + t.sigla, valore: azioniNelTotale ? oNull(t.valore) : null });
+    }
     const senzaValore = voci.filter((v) => v.valore === null || v.valore === undefined).map((v) => v.nome);
-    if (possedute.length && oNull(r.azioni.valore) === null) senzaValore.push('Azioni');
+    if (!azioniNelTotale) for (const t of possedute) senzaValore.push(t.nome || t.sigla);
     return { righe, totale: oNull(r.totale), senzaValore };
   }
 

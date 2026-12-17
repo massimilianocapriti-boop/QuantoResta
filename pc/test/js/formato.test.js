@@ -111,14 +111,16 @@ test('leggiPercentuale accetta il simbolo % e lo zero', () => {
   assert.strictEqual(F.leggiPercentuale(''), null);
 });
 
-test('riassuntoRisparmi: ogni voce su una riga sua (fondi, conti deposito, polizze), poi le azioni', () => {
+test('riassuntoRisparmi: ogni voce su una riga sua (fondi, conti deposito, polizze), poi ogni titolo posseduto', () => {
   const r = F.riassuntoRisparmi({
     voci: [
       { nome: 'Fondo A', tipo: 'fondo', valore: 100000 },
       { nome: 'Polizza B', tipo: 'polizza', valore: 30000 },
       { nome: 'Fondo C', tipo: 'fondo', valore: 50000 },
       { nome: 'Libretto D', tipo: 'conto', valore: 20000 }],
-    azioni: { righe: [{ quantita: 3 }, { quantita: 0 }], valore: 9000 },
+    azioni: { righe: [
+      { nome: 'Titolo X', sigla: 'TX', quantita: 3, valore: 9000 },
+      { nome: 'Titolo venduto', sigla: 'TV', quantita: 0, valore: 0 }], valore: 9000 },
     totale: 209000
   });
   assert.deepStrictEqual(r.righe, [
@@ -126,7 +128,7 @@ test('riassuntoRisparmi: ogni voce su una riga sua (fondi, conti deposito, poliz
     { tipo: 'fondo', nome: 'Fondo C', sotto: 'Fondo pensione', valore: 50000 },
     { tipo: 'conto', nome: 'Libretto D', sotto: 'Conto deposito o libretto', valore: 20000 },
     { tipo: 'polizza', nome: 'Polizza B', sotto: 'Polizza o investimento', valore: 30000 },
-    { tipo: 'azioni', nome: 'Azioni', quante: 1, valore: 9000 }]);
+    { tipo: 'azioni', nome: 'Titolo X', sotto: 'Azione · TX', valore: 9000 }]);
   assert.strictEqual(r.totale, 209000);
   assert.deepStrictEqual(r.senzaValore, []);
 });
@@ -147,4 +149,19 @@ test('riassuntoRisparmi: voci senza valore e niente risparmi', () => {
   assert.strictEqual(r.totale, 1000);
   assert.deepStrictEqual(r.senzaValore, ['Fondo nuovo', 'Conto nuovo']);
   assert.strictEqual(F.riassuntoRisparmi({ voci: [], azioni: { righe: [{ quantita: 0 }], valore: null }, totale: null }), null);
+});
+
+test('riassuntoRisparmi: un titolo senza prezzo toglie tutte le azioni dal totale, come nella pagina Risparmi', () => {
+  const r = F.riassuntoRisparmi({
+    voci: [],
+    azioni: { righe: [
+      { nome: 'Titolo X', sigla: 'TX', quantita: 2, valore: 500 },
+      { nome: '', sigla: 'TZ', quantita: 1, valore: null }], valore: null },
+    totale: null
+  });
+  assert.deepStrictEqual(r.righe, [
+    { tipo: 'azioni', nome: 'Titolo X', sotto: 'Azione · TX', valore: null },
+    { tipo: 'azioni', nome: 'TZ', sotto: 'Azione · TZ', valore: null }]);
+  assert.strictEqual(r.totale, null);
+  assert.deepStrictEqual(r.senzaValore, ['Titolo X', 'TZ']);
 });

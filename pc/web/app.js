@@ -712,7 +712,7 @@
   }
 
   // ---------- i risparmi nella Home (spec risparmi-in-home) ----------
-  // Una riga per tipo e lo stesso totale della pagina Risparmi; niente riquadro senza risparmi.
+  // Una riga per voce e per titolo, e lo stesso totale della pagina Risparmi; niente riquadro senza risparmi.
   function riquadroRisparmi(x) {
     if (!x) return null;
     const cifraOTrattino = (c) => (c === null ? el('span', { class: 'cifra' }, '—') : cifra(c));
@@ -720,8 +720,7 @@
       el('div', { class: 'testa-scheda' }, el('h2', null, 'I tuoi risparmi'), el('span', { class: 'spazio' }),
         el('a', { class: 'vedi', href: '#risparmi' }, 'Vedi tutti')),
       el('div', { class: 'elenco' }, x.righe.map((g) => el('div', { class: 'mov risparmio-riga', 'data-tipo': g.tipo },
-        g.sotto ? el('span', { class: 'desc' }, el('b', null, g.nome), el('span', null, g.sotto))
-          : el('span', { class: 'desc' }, el('b', null, g.nome + ' (' + g.quante + ')')),
+        el('span', { class: 'desc' }, el('b', null, g.nome), el('span', null, g.sotto)),
         cifraOTrattino(g.valore)))),
       el('div', { class: 'totale' }, el('span', null, 'Totale dei risparmi'), cifraOTrattino(x.totale)),
       x.senzaValore.length ? el('p', { class: 'sotto' }, x.senzaValore.map((n) => '«' + n + '»').join(', ')

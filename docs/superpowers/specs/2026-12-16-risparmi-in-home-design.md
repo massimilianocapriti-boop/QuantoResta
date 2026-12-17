@@ -10,8 +10,10 @@ Risparmi.
   libretto", "Polizza o investimento"): prima i fondi pensione, poi i conti deposito, poi le polizze,
   nell'ordine della pagina Risparmi. L'utente, il 16/12, dopo aver visto la prima versione con le voci
   raggruppate per tipo, ha chiesto i fondi pensione separati e poi "si anche quelli" per i conti
-  deposito; le polizze seguono per coerenza (scelta mia: ora non ne ha). In fondo una riga sola
-  "Azioni (n)", con il numero di titoli posseduti.
+  deposito; le polizze seguono per coerenza (scelta mia: ora non ne ha). In fondo ogni titolo
+  posseduto con il suo nome e sotto "Azione · SIGLA" (l'utente, 17/12: "il nome dell'azione al posto
+  di Azioni (1)"). Se un titolo non ha il prezzo, il programma toglie tutte le azioni dal totale: allora
+  nessun titolo mostra la cifra e i loro nomi vanno nella nota delle voci senza valore.
 - In fondo "Totale dei risparmi": lo stesso numero della pagina Risparmi (`/api/risparmi` → `totale`).
 - Link "Vedi tutti" che porta a `#risparmi`.
 - Le voci senza valore sono scritte sotto ("«X» non ha ancora un valore: non entra nel totale"),
