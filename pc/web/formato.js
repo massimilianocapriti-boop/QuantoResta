@@ -56,20 +56,20 @@
     if (testo === null || testo === undefined) return null;
     let s = String(testo).trim();
     if (/\s/.test(s)) {
-      if (!/^\d{1,3}(\s\d{3})+(,\d{1,6})?$/.test(s)) return null;
+      if (!/^\d{1,3}(\s\d{3})+(,\d{1,8})?$/.test(s)) return null;
       s = s.replace(/\s/g, '');
     }
     let n = null;
     let m;
     if (/^\d+$/.test(s)) n = Number(s);
     else if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(s)) n = Number(s.replace(/\./g, ''));
-    else if ((m = /^(\d+)\.(\d{1,6})$/.exec(s))) n = Number(m[1] + '.' + m[2]);
-    else if ((m = /^(\d{1,3}(?:\.\d{3})+|\d+),(\d{1,6})$/.exec(s))) n = Number(m[1].replace(/\./g, '') + '.' + m[2]);
+    else if ((m = /^(\d+)\.(\d{1,8})$/.exec(s))) n = Number(m[1] + '.' + m[2]);
+    else if ((m = /^(\d{1,3}(?:\.\d{3})+|\d+),(\d{1,8})$/.exec(s))) n = Number(m[1].replace(/\./g, '') + '.' + m[2]);
     if (n === null || !Number.isFinite(n) || n <= 0) return null;
     return n;
   }
 
-  /** 1234.5 → "1.234,5"; 22.197 con 3 → "22,197". Senza zeri inutili in fondo; al massimo 6 decimali. */
+  /** 1234.5 → "1.234,5"; 22.197 con 3 → "22,197". Senza zeri inutili in fondo; al massimo 6 decimali, o decimaliMax. */
   function numero(n, decimaliMax) {
     const d = decimaliMax === undefined ? 6 : decimaliMax;
     const testo = Math.abs(Number(n) || 0).toFixed(d);

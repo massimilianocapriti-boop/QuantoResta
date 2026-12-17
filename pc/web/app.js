@@ -1813,7 +1813,8 @@
   // ---------- azioni: titoli, prezzi, acquisti e vendite ----------
   const SIGLA_VALIDA = /^[A-Za-z0-9.\-=^]{1,20}$/;
   /** Quantità di azioni: nascosta con l'occhio, come gli importi. */
-  function quante(n) { return nascosti ? '••••' : F.numero(n); }
+  // Fino a 8 decimali: alcune app vendono frazioni di azioni, come 0,12345678.
+  function quante(n) { return nascosti ? '••••' : F.numero(n, 8); }
   /** Dopo un titolo nuovo il programma chiede il prezzo a internet: la pagina si rinfresca da sola poco dopo. */
   function rinfrescaAzioniTra(ms) {
     setTimeout(() => { if (location.hash === '#azioni' && !document.querySelector('dialog[open]')) mostra(); }, ms);

@@ -68,7 +68,7 @@ test('leggiNumero capisce virgola e punto', () => {
 });
 
 test('leggiNumero rifiuta i testi non validi', () => {
-  for (const t of ['abc', '', '0', '0,0', '-1', '1,2,3', '1,1234567', '1.1234567', '12 5', null, undefined]) {
+  for (const t of ['abc', '', '0', '0,0', '-1', '1,2,3', '1,123456789', '1.123456789', '12 5', null, undefined]) {
     assert.strictEqual(F.leggiNumero(t), null, String(t));
   }
 });
@@ -173,4 +173,13 @@ test('riassuntoRisparmi: un titolo senza prezzo toglie tutte le azioni dal total
   assert.strictEqual(r.guadagno, null);
   assert.strictEqual(r.percento, null);
   assert.deepStrictEqual(r.senzaValore, ['Titolo X', 'TZ']);
+});
+
+test('leggiNumero accetta fino a 8 decimali (le frazioni di azioni, difetto del 17/12/2026)', () => {
+  assert.strictEqual(F.leggiNumero('3,14159265'), 3.14159265);
+  assert.strictEqual(F.leggiNumero('3.14159265'), 3.14159265);
+  assert.strictEqual(F.leggiNumero('0,00000001'), 0.00000001);
+  assert.strictEqual(F.leggiNumero('1 234,12345678'), 1234.12345678);
+  assert.strictEqual(F.leggiNumero('1,123456789'), null);
+  assert.strictEqual(F.numero(3.14159265, 8), '3,14159265');
 });
