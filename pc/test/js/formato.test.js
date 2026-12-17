@@ -111,42 +111,48 @@ test('leggiPercentuale accetta il simbolo % e lo zero', () => {
   assert.strictEqual(F.leggiPercentuale(''), null);
 });
 
-test('riassuntoRisparmi: ogni voce su una riga sua (fondi, conti deposito, polizze), poi ogni titolo posseduto', () => {
+test('riassuntoRisparmi: ogni voce su una riga sua (fondi, conti deposito, polizze), poi ogni titolo posseduto, con il guadagno', () => {
   const r = F.riassuntoRisparmi({
     voci: [
-      { nome: 'Fondo A', tipo: 'fondo', valore: 100000 },
-      { nome: 'Polizza B', tipo: 'polizza', valore: 30000 },
-      { nome: 'Fondo C', tipo: 'fondo', valore: 50000 },
-      { nome: 'Libretto D', tipo: 'conto', valore: 20000 }],
+      { nome: 'Fondo A', tipo: 'fondo', valore: 100000, versatoAllaData: 90000, guadagno: 10000, percento: 11.1 },
+      { nome: 'Polizza B', tipo: 'polizza', valore: 30000, versatoAllaData: 32000, guadagno: -2000, percento: -6.25 },
+      { nome: 'Fondo C', tipo: 'fondo', valore: 50000, versatoAllaData: 50000, guadagno: 0, percento: 0 },
+      { nome: 'Libretto D', tipo: 'conto', valore: 20000, versatoAllaData: 19000, guadagno: 1000, percento: 5.26 }],
     azioni: { righe: [
-      { nome: 'Titolo X', sigla: 'TX', quantita: 3, valore: 9000 },
-      { nome: 'Titolo venduto', sigla: 'TV', quantita: 0, valore: 0 }], valore: 9000 },
+      { nome: 'Titolo X', sigla: 'TX', quantita: 3, valore: 9000, guadagno: 1500, percento: 20 },
+      { nome: 'Titolo venduto', sigla: 'TV', quantita: 0, valore: 0, guadagno: 500, percento: null }],
+      valore: 9000, pagatoNetto: 7000, guadagno: 2000 },
     totale: 209000
   });
   assert.deepStrictEqual(r.righe, [
-    { tipo: 'fondo', nome: 'Fondo A', sotto: 'Fondo pensione', valore: 100000 },
-    { tipo: 'fondo', nome: 'Fondo C', sotto: 'Fondo pensione', valore: 50000 },
-    { tipo: 'conto', nome: 'Libretto D', sotto: 'Conto deposito o libretto', valore: 20000 },
-    { tipo: 'polizza', nome: 'Polizza B', sotto: 'Polizza o investimento', valore: 30000 },
-    { tipo: 'azioni', nome: 'Titolo X', sotto: 'Azione · TX', valore: 9000 }]);
+    { tipo: 'fondo', nome: 'Fondo A', sotto: 'Fondo pensione', valore: 100000, guadagno: 10000, percento: 11.1 },
+    { tipo: 'fondo', nome: 'Fondo C', sotto: 'Fondo pensione', valore: 50000, guadagno: 0, percento: 0 },
+    { tipo: 'conto', nome: 'Libretto D', sotto: 'Conto deposito o libretto', valore: 20000, guadagno: 1000, percento: 5.26 },
+    { tipo: 'polizza', nome: 'Polizza B', sotto: 'Polizza o investimento', valore: 30000, guadagno: -2000, percento: -6.25 },
+    { tipo: 'azioni', nome: 'Titolo X', sotto: 'Azione · TX', valore: 9000, guadagno: 1500, percento: 20 }]);
   assert.strictEqual(r.totale, 209000);
+  // Come nella pagina Risparmi: il guadagno delle azioni comprende anche i titoli già venduti.
+  assert.strictEqual(r.guadagno, 11000);
+  assert.strictEqual(r.percento, 11000 * 100 / 198000);
   assert.deepStrictEqual(r.senzaValore, []);
 });
 
 test('riassuntoRisparmi: voci senza valore e niente risparmi', () => {
   const r = F.riassuntoRisparmi({
     voci: [
-      { nome: 'Fondo A', tipo: 'fondo', valore: 1000 },
-      { nome: 'Fondo nuovo', tipo: 'fondo', valore: null },
-      { nome: 'Conto nuovo', tipo: 'conto', valore: null }],
-    azioni: { righe: [], valore: null },
+      { nome: 'Fondo A', tipo: 'fondo', valore: 1000, versatoAllaData: 800, guadagno: 200, percento: 25 },
+      { nome: 'Fondo nuovo', tipo: 'fondo', valore: null, versatoAllaData: 500, guadagno: null, percento: null },
+      { nome: 'Conto nuovo', tipo: 'conto', valore: null, versatoAllaData: 0, guadagno: null, percento: null }],
+    azioni: { righe: [], valore: null, pagatoNetto: 0, guadagno: null },
     totale: 1000
   });
   assert.deepStrictEqual(r.righe, [
-    { tipo: 'fondo', nome: 'Fondo A', sotto: 'Fondo pensione', valore: 1000 },
-    { tipo: 'fondo', nome: 'Fondo nuovo', sotto: 'Fondo pensione', valore: null },
-    { tipo: 'conto', nome: 'Conto nuovo', sotto: 'Conto deposito o libretto', valore: null }]);
+    { tipo: 'fondo', nome: 'Fondo A', sotto: 'Fondo pensione', valore: 1000, guadagno: 200, percento: 25 },
+    { tipo: 'fondo', nome: 'Fondo nuovo', sotto: 'Fondo pensione', valore: null, guadagno: null, percento: null },
+    { tipo: 'conto', nome: 'Conto nuovo', sotto: 'Conto deposito o libretto', valore: null, guadagno: null, percento: null }]);
   assert.strictEqual(r.totale, 1000);
+  assert.strictEqual(r.guadagno, 200);
+  assert.strictEqual(r.percento, 25);
   assert.deepStrictEqual(r.senzaValore, ['Fondo nuovo', 'Conto nuovo']);
   assert.strictEqual(F.riassuntoRisparmi({ voci: [], azioni: { righe: [{ quantita: 0 }], valore: null }, totale: null }), null);
 });
@@ -155,13 +161,16 @@ test('riassuntoRisparmi: un titolo senza prezzo toglie tutte le azioni dal total
   const r = F.riassuntoRisparmi({
     voci: [],
     azioni: { righe: [
-      { nome: 'Titolo X', sigla: 'TX', quantita: 2, valore: 500 },
-      { nome: '', sigla: 'TZ', quantita: 1, valore: null }], valore: null },
+      { nome: 'Titolo X', sigla: 'TX', quantita: 2, valore: 500, guadagno: 100, percento: 25 },
+      { nome: '', sigla: 'TZ', quantita: 1, valore: null, guadagno: null, percento: null }],
+      valore: null, pagatoNetto: 700, guadagno: null },
     totale: null
   });
   assert.deepStrictEqual(r.righe, [
-    { tipo: 'azioni', nome: 'Titolo X', sotto: 'Azione · TX', valore: null },
-    { tipo: 'azioni', nome: 'TZ', sotto: 'Azione · TZ', valore: null }]);
+    { tipo: 'azioni', nome: 'Titolo X', sotto: 'Azione · TX', valore: null, guadagno: null, percento: null },
+    { tipo: 'azioni', nome: 'TZ', sotto: 'Azione · TZ', valore: null, guadagno: null, percento: null }]);
   assert.strictEqual(r.totale, null);
+  assert.strictEqual(r.guadagno, null);
+  assert.strictEqual(r.percento, null);
   assert.deepStrictEqual(r.senzaValore, ['Titolo X', 'TZ']);
 });

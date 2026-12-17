@@ -15,13 +15,16 @@ Risparmi.
   di Azioni (1)"). Se un titolo non ha il prezzo, il programma toglie tutte le azioni dal totale: allora
   nessun titolo mostra la cifra e i loro nomi vanno nella nota delle voci senza valore.
 - In fondo "Totale dei risparmi": lo stesso numero della pagina Risparmi (`/api/risparmi` → `totale`).
+- Il guadagno (l'utente, 17/12: "metti anche il guadagno"): sotto la cifra di ogni riga, in verde o in
+  rosso con la percentuale, e sotto il totale "Guadagno …", calcolato come nella pagina Risparmi (voci
+  con un valore più le azioni intere, compresi i titoli già venduti, sul versato alla stessa data).
 - Link "Vedi tutti" che porta a `#risparmi`.
 - Le voci senza valore sono scritte sotto ("«X» non ha ancora un valore: non entra nel totale"),
   come nella pagina Risparmi.
 - L'occhio nasconde anche queste cifre.
 
-**Non obiettivi:** un totale "conti + risparmi" (l'utente non l'ha chiesto); guadagni e percentuali
-nella Home (restano nella pagina Risparmi); modifiche al programma C#.
+**Non obiettivi:** un totale "conti + risparmi" (l'utente non l'ha chiesto); il versato e le date dei
+valori nella Home (restano nella pagina Risparmi); modifiche al programma C#.
 
 **Vincoli:** si vede solo nel mese in corso, come "Nei tuoi conti". Se il calcolo dei risparmi non
 risponde, la Home si apre lo stesso, senza il riquadro. Senza nessun risparmio il riquadro non c'è.

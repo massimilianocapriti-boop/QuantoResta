@@ -139,15 +139,31 @@
     const oNull = (c) => (c === undefined ? null : c);
     const righe = [];
     for (const [tipo, sotto] of TIPI_VOCE_RISPARMIO) {
-      for (const v of voci) if (v.tipo === tipo) righe.push({ tipo, nome: v.nome, sotto, valore: oNull(v.valore) });
+      for (const v of voci) {
+        if (v.tipo === tipo) righe.push({ tipo, nome: v.nome, sotto, valore: oNull(v.valore), guadagno: oNull(v.guadagno), percento: oNull(v.percento) });
+      }
     }
     const azioniNelTotale = possedute.length > 0 && oNull(r.azioni.valore) !== null;
     for (const t of possedute) {
-      righe.push({ tipo: 'azioni', nome: t.nome || t.sigla, sotto: 'Azione · ' + t.sigla, valore: azioniNelTotale ? oNull(t.valore) : null });
+      righe.push({
+        tipo: 'azioni', nome: t.nome || t.sigla, sotto: 'Azione · ' + t.sigla, valore: azioniNelTotale ? oNull(t.valore) : null,
+        guadagno: azioniNelTotale ? oNull(t.guadagno) : null, percento: azioniNelTotale ? oNull(t.percento) : null
+      });
     }
     const senzaValore = voci.filter((v) => v.valore === null || v.valore === undefined).map((v) => v.nome);
     if (!azioniNelTotale) for (const t of possedute) senzaValore.push(t.nome || t.sigla);
-    return { righe, totale: oNull(r.totale), senzaValore };
+    // Guadagno totale fatto come nella pagina Risparmi: voci con un valore, più le azioni intere
+    // (compresi i titoli già venduti), confrontato con il versato alla stessa data.
+    let versato = 0, guadagno = 0;
+    for (const v of voci) if (oNull(v.valore) !== null) { versato += v.versatoAllaData || 0; guadagno += v.guadagno || 0; }
+    const az = r.azioni;
+    if (az && (az.righe || []).length && oNull(az.valore) !== null) { versato += az.pagatoNetto || 0; guadagno += az.guadagno || 0; }
+    const totale = oNull(r.totale);
+    return {
+      righe, totale, senzaValore,
+      guadagno: totale === null ? null : guadagno,
+      percento: totale === null || versato <= 0 ? null : guadagno * 100 / versato
+    };
   }
 
   const Formato = { leggiEuro, leggiSaldo, leggiNumero, leggiPercentuale, riassuntoRisparmi, numero, euro, meseEsteso, giorno, breve, quando, MESI };

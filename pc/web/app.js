@@ -712,17 +712,22 @@
   }
 
   // ---------- i risparmi nella Home (spec risparmi-in-home) ----------
-  // Una riga per voce e per titolo, e lo stesso totale della pagina Risparmi; niente riquadro senza risparmi.
+  // Una riga per voce e per titolo con il suo guadagno, e lo stesso totale (e guadagno) della pagina
+  // Risparmi; niente riquadro senza risparmi.
   function riquadroRisparmi(x) {
     if (!x) return null;
     const cifraOTrattino = (c) => (c === null ? el('span', { class: 'cifra' }, '—') : cifra(c));
+    const conPercento = (g, p) => segnato(g) + (percento(p) ? ' (' + percento(p) + ')' : '');
     return el('section', { class: 'scheda scheda-risparmi' },
       el('div', { class: 'testa-scheda' }, el('h2', null, 'I tuoi risparmi'), el('span', { class: 'spazio' }),
         el('a', { class: 'vedi', href: '#risparmi' }, 'Vedi tutti')),
       el('div', { class: 'elenco' }, x.righe.map((g) => el('div', { class: 'mov risparmio-riga', 'data-tipo': g.tipo },
         el('span', { class: 'desc' }, el('b', null, g.nome), el('span', null, g.sotto)),
-        cifraOTrattino(g.valore)))),
+        el('span', { class: 'valori' }, cifraOTrattino(g.valore),
+          g.guadagno === null ? null : el('span', { class: 'cifra guadagno-voce ' + classeGuadagno(g.guadagno) }, conPercento(g.guadagno, g.percento)))))),
       el('div', { class: 'totale' }, el('span', null, 'Totale dei risparmi'), cifraOTrattino(x.totale)),
+      x.guadagno === null ? null : el('div', { class: 'guadagno-totale' }, 'Guadagno ',
+        el('b', { class: 'cifra ' + classeGuadagno(x.guadagno) }, segnato(x.guadagno)), percento(x.percento) ? ' (' + percento(x.percento) + ')' : ''),
       x.senzaValore.length ? el('p', { class: 'sotto' }, x.senzaValore.map((n) => '«' + n + '»').join(', ')
         + (x.senzaValore.length === 1 ? ' non ha' : ' non hanno') + ' ancora un valore: non entra nel totale.') : null);
   }
