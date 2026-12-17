@@ -891,13 +891,14 @@
     const descrizione = el('input', { type: 'text', placeholder: 'Es. mercato, pizzeria, parrucchiere', maxlength: '120' });
     const nota = el('input', { type: 'text', placeholder: 'Facoltativa', maxlength: '200' });
     const gettoni = el('div', { class: 'gettoni' });
+    const notaCarta = el('p', { class: 'sotto' }, F.spesaCarta(conto).nota);
     const disegnaGettoni = () => gettoni.replaceChildren(...ordine.map((c) => el('button', {
       type: 'button', class: c.id === categoria ? 'scelto' : '', 'aria-pressed': c.id === categoria ? 'true' : 'false',
       onclick: () => { categoria = categoria === c.id ? null : c.id; disegnaGettoni(); }
     }, c.nome)));
     disegnaGettoni();
-    const bloccoConto = el('div', { hidden: true }, el('label', null, 'Carta'), segmenti([['bper', 'Bancomat BPER'], ['bpercredito', 'Credito BPER'], ['nexi', 'Nexi'], ['revolut', 'Revolut']], conto, (v) => { conto = v; }),
-      el('p', { class: 'sotto' }, 'Resta "provvisoria" finché non importi i movimenti della banca: allora le due righe si uniscono.'));
+    const bloccoConto = el('div', { hidden: true }, el('label', null, 'Carta'), segmenti([['bper', 'Bancomat BPER'], ['bpercredito', 'Credito BPER'], ['nexi', 'Nexi'], ['revolut', 'Revolut']], conto, (v) => { conto = v; notaCarta.textContent = F.spesaCarta(v).nota; }),
+      notaCarta);
     const bloccoCategoria = el('div', null, el('label', null, 'Categoria'), gettoni);
     const compila = (r) => {
       if (!r) return;
@@ -933,7 +934,7 @@
         const m = { data: data.value, descrizione: descrizione.value.trim() || null, nota: nota.value.trim() || null, fonte: 'manuale' };
         if (modo === 'contanti') Object.assign(m, { tipo: 'portafoglio', portafoglio: 'contanti', conto: 'contanti', centesimi: -c, categoria });
         else if (modo === 'satispay') Object.assign(m, { tipo: 'portafoglio', portafoglio: 'satispay', conto: 'satispay', centesimi: -c, categoria });
-        else if (modo === 'carta') Object.assign(m, { tipo: 'spesa', provvisorio: true, conto, centesimi: -c, categoria });
+        else if (modo === 'carta') Object.assign(m, { tipo: 'spesa', provvisorio: F.spesaCarta(conto).provvisoria, conto, centesimi: -c, categoria });
         else Object.assign(m, { tipo: 'entrata', conto: 'bper', centesimi: c, categoria: null });
         if (modo !== 'entrata' && pagamento && pagamento.value) m.ricorrente = pagamento.value;
         if (!m.descrizione) m.descrizione = modo === 'entrata' ? 'Entrata' : (categoria ? nomeCategoria(categoria) : (modo === 'contanti' ? 'Spesa in contanti' : modo === 'satispay' ? 'Spesa con Satispay' : 'Spesa con la carta'));

@@ -188,7 +188,15 @@
     return Object.assign(base, { tipo: 'giroconto', altroConto: a.id, descrizione: a.carta ? 'Pagamento ' + a.nome : da.nome + ' → ' + a.nome });
   }
 
-  const Formato = { leggiEuro, leggiSaldo, leggiNumero, leggiPercentuale, riassuntoRisparmi, movimentoSposta, numero, euro, meseEsteso, giorno, breve, quando, MESI };
+  /** Spesa con la carta: provvisoria finché si importa il file della banca. Il file di Revolut non si
+   * importa, quindi con Revolut la spesa è subito definitiva. */
+  function spesaCarta(conto) {
+    return conto === 'revolut'
+      ? { provvisoria: false, nota: 'Con Revolut la spesa è subito definitiva.' }
+      : { provvisoria: true, nota: 'Resta "provvisoria" finché non importi i movimenti della banca: allora le due righe si uniscono.' };
+  }
+
+  const Formato = { leggiEuro, leggiSaldo, leggiNumero, leggiPercentuale, riassuntoRisparmi, movimentoSposta, spesaCarta, numero, euro, meseEsteso, giorno, breve, quando, MESI };
   if (typeof module !== 'undefined' && module.exports) module.exports = Formato;
   else radice.Formato = Formato;
 })(this);

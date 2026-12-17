@@ -10,13 +10,14 @@ struct NuovaSpesaView: View {
     }
 
     enum Carta: String, CaseIterable, Identifiable {
-        case bper, bpercredito, nexi
+        case bper, bpercredito, nexi, revolut
         var id: String { rawValue }
         var nome: String {
             switch self {
             case .bper: return "Bancomat BPER"
             case .bpercredito: return "Credito BPER"
             case .nexi: return "Nexi"
+            case .revolut: return "Revolut"
             }
         }
     }
@@ -82,7 +83,7 @@ struct NuovaSpesaView: View {
                         Picker("Carta", selection: $carta) {
                             ForEach(Carta.allCases) { Text($0.nome).tag($0) }
                         }
-                        Text("Con la carta la spesa è provvisoria finché arriva l'estratto conto.")
+                        Text(carta == .revolut ? "Con Revolut la spesa è subito definitiva." : "Con la carta la spesa è provvisoria finché arriva l'estratto conto.")
                             .font(.footnote).foregroundStyle(Tema.testo2)
                     }
                 }
@@ -158,7 +159,7 @@ struct NuovaSpesaView: View {
             conto: conto,
             tipo: tipo,
             portafoglio: portafoglio,
-            provvisorio: modo == .carta,
+            provvisorio: modo == .carta && carta != .revolut,
             fonte: originale?.fonte ?? "iphone",
             chiave: originale?.chiave,
             nota: testoNota.isEmpty ? nil : testoNota,

@@ -162,7 +162,7 @@ final class Negozio: ObservableObject {
         return Categorie.ordinate(riepilogo?.categorie ?? [], usate: dalTelefono.map { $0.categoria })
     }
 
-    static let nomiConti = ["bper": "Conto BPER", "bpercredito": "Credito BPER", "nexi": "Nexi",
+    static let nomiConti = ["bper": "Conto BPER", "bpercredito": "Credito BPER", "nexi": "Nexi", "revolut": "Revolut",
                             "contanti": "Contanti", "satispay": "Satispay", "paypal": "PayPal"]
 
     func nomeConto(_ id: String) -> String {

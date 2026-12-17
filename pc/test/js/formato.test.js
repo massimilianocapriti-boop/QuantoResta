@@ -216,3 +216,9 @@ test('movimentoSposta: verso un risparmio e da un risparmio (18/12/2026)', () =>
   assert.throws(() => F.movimentoSposta(lib, fondo, 100, '2027-01-10', null), /Scegli almeno un conto/);
   assert.throws(() => F.movimentoSposta(lib, lib, 100, '2027-01-10', null), /Scegli almeno un conto/);
 });
+
+test('spesaCarta: Revolut subito definitiva, le altre carte provvisorie (18/12/2026)', () => {
+  assert.deepStrictEqual(F.spesaCarta('revolut'), { provvisoria: false, nota: 'Con Revolut la spesa è subito definitiva.' });
+  for (const c of ['bper', 'bpercredito', 'nexi'])
+    assert.deepStrictEqual(F.spesaCarta(c), { provvisoria: true, nota: 'Resta "provvisoria" finché non importi i movimenti della banca: allora le due righe si uniscono.' });
+});
