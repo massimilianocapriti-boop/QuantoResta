@@ -26,13 +26,13 @@ struct SMSView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Section("Come si imposta, una volta sola") {
-                passo(1, "Apri l'app Comandi e tocca «Automazione».")
-                passo(2, "Tocca + per una nuova automazione e scegli «Messaggio».")
-                passo(3, "In «Il messaggio contiene» scrivi: richiesta autorizzazione")
-                passo(4, "Scegli che parta subito, senza chiedere conferma, e tocca «Avanti».")
-                passo(5, "Crea un'automazione vuota e aggiungi l'azione «Segna spesa da SMS» di Quanto Resta.")
-                passo(6, "Tocca «Testo» e scegli il messaggio ricevuto (la variabile «Input comando rapido»).")
-                passo(7, "Tocca «Fine».")
+                passo(1, "Apri l'app Comandi, crea un nuovo comando e aggiungi l'automazione «Messaggio»: compare «Quando ricevo un messaggio in cui».")
+                passo(2, "Nel filtro tocca «Mittente» e scegli «Messaggio», poi «contiene». Se resta una riga «Mittente» vuota, toglila con il − azzurro.")
+                passo(3, "Nel riquadro scrivi: richiesta autorizzazione. Controlla la parola: autoRIZZAZIONE, con due Z, non «automazione».")
+                passo(4, "Tocca la freccetta accanto a «messaggio in cui»: lascia acceso «Automazione» e spegni «Conferma prima di eseguire».")
+                passo(5, "In basso tocca «Cerca», scrivi «segna spesa» e aggiungi l'azione «Segna spesa da SMS» di Quanto Resta.")
+                passo(6, "Nell'azione tocca «Testo» e scegli «Input comando rapido». Il riquadro «Ricevi…» che compare in cima va lasciato così.")
+                passo(7, "Tocca ‹ in alto a sinistra per uscire: il comando si salva da solo.")
             }
             Section {
                 Button("Prova con un SMS di esempio") { prova = SMSView.leggiEsempio() }
