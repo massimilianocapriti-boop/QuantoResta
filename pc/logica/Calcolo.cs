@@ -35,6 +35,8 @@ namespace QuantoResta
         public long quota { get; set; }
         public long spostati { get; set; }
         public long rientrati { get; set; }
+        /// <summary>Versamenti fissi verso i risparmi previsti nel mese e non ancora segnati.</summary>
+        public long daSpostare { get; set; }
         public long messiDaParte { get; set; }
         public long spese { get; set; }
         /// <summary>Parte di "spese" fatta di spese fisse; speseFisse + speseVariabili = spese.</summary>
@@ -131,7 +133,8 @@ namespace QuantoResta
             var spostamenti = validi.Where(m => m.tipo == "spostamento" && NelMese(m.data, mese)).ToList();
             r.spostati = -spostamenti.Where(m => m.centesimi < 0).Sum(m => m.centesimi);
             r.rientrati = spostamenti.Where(m => m.centesimi > 0).Sum(m => m.centesimi);
-            r.messiDaParte = Math.Max(r.quota, r.spostati) - r.rientrati;
+            r.daSpostare = SpostamentiFissi.DaSpostare(d, mese);
+            r.messiDaParte = Math.Max(r.quota, r.spostati + r.daSpostare) - r.rientrati;
 
             r.spese = voci.Where(v => v.inTotale && NelMese(v.data, mese)).Sum(v => v.importo);
             r.speseFisse = voci.Where(v => v.inTotale && v.fissa && NelMese(v.data, mese)).Sum(v => v.importo);

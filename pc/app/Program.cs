@@ -177,6 +177,9 @@ namespace QuantoResta.App
                 Monitor.Enter(Blocco);
                 try
                 {
+                    // Prima degli altri lavori: se le buste danno errore, gli spostamenti fissi si segnano lo stesso.
+                    int sf = SpostamentiFissi.Genera(Archivio, Giorni.Data(DateTime.Today), ms);
+                    if (sf > 0) Registra("Spostamenti fissi segnati: " + sf);
                     // Mentre pdftotext legge un PDF il blocco si libera, così la finestra non aspetta.
                     int n = BustePaga.Aggiorna(Archivio, Archivio.Dati.impostazioni.cartellaBuste, ms, delegate (string pdf)
                     {

@@ -37,6 +37,10 @@ namespace QuantoResta
         public string risparmio { get; set; }
         /// <summary>L'altro conto dell'utente in un giroconto (per esempio la carta pagata dal conto). Solo per tipo giroconto.</summary>
         public string altroConto { get; set; }
+        /// <summary>Id dello spostamento fisso che ha creato il movimento (solo per quelli segnati da soli).</summary>
+        public string spostamentoFisso { get; set; }
+        /// <summary>Data del calendario dello spostamento fisso a cui corrisponde il movimento.</summary>
+        public string dataPrevista { get; set; }
     }
 
     public class Categoria : Record
@@ -68,6 +72,17 @@ namespace QuantoResta
         public string testo { get; set; }
         public string conto { get; set; }
         public int tolleranzaPercento { get; set; }
+    }
+
+    /// <summary>Uno spostamento che si ripete da solo ("Ripeti" in Sposta soldi): il programma segna il
+    /// movimento modello nelle date del calendario (inizio, ogni frequenzaMesi mesi, fino a fine).</summary>
+    public class SpostamentoFisso : Record
+    {
+        /// <summary>Solo tipo, conto, centesimi, risparmio, altroConto, portafoglio, descrizione e nota.</summary>
+        public Movimento modello { get; set; }
+        public int frequenzaMesi { get; set; }
+        public string inizio { get; set; }
+        public string fine { get; set; }
     }
 
     /// <summary>Un fondo pensione, una polizza o un conto deposito da tenere sotto controllo.</summary>
@@ -154,6 +169,7 @@ namespace QuantoResta
         public List<ContributoBusta> contributiBusta { get; set; }
         public List<Titolo> titoli { get; set; }
         public List<Operazione> operazioni { get; set; }
+        public List<SpostamentoFisso> spostamentiFissi { get; set; }
         public Impostazioni impostazioni { get; set; }
 
         /// <summary>Le liste mancanti nel JSON diventano vuote.</summary>
@@ -168,6 +184,7 @@ namespace QuantoResta
             if (contributiBusta == null) contributiBusta = new List<ContributoBusta>();
             if (titoli == null) titoli = new List<Titolo>();
             if (operazioni == null) operazioni = new List<Operazione>();
+            if (spostamentiFissi == null) spostamentiFissi = new List<SpostamentoFisso>();
         }
     }
 
@@ -177,7 +194,7 @@ namespace QuantoResta
         /// <summary>Nell'ordine del riquadro "Nei tuoi conti".</summary>
         public static readonly string[] Conti = { "bper", "revolut", "nexi", "bpercredito", "paypal", "satispay", "contanti" };
         public static readonly string[] Portafogli = { "contanti", "satispay" };
-        public static readonly string[] Fonti = { "manuale", "busta", "bper", "nexi", "paypal", "satispay", "iphone", "sms" };
+        public static readonly string[] Fonti = { "manuale", "busta", "bper", "nexi", "paypal", "satispay", "iphone", "sms", "fisso" };
         public static readonly string[] TipiRisparmio = { "fondo", "polizza", "conto" };
         public static readonly string[] ModiRisparmio = { "valore", "quote" };
     }

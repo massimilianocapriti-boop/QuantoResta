@@ -830,6 +830,15 @@
     const data = el('input', { type: 'date', name: 'data', value: oggi(), max: aggiungiGiorni(oggi(), 366) });
     const nota = el('input', { type: 'text', name: 'nota', placeholder: 'Facoltativa', maxlength: '200' });
     const spiega = el('p', { class: 'sotto' });
+    // "Ripeti" (18/12/2026): lo spostamento diventa fisso e il programma lo segna da solo.
+    const ripeti = el('input', { type: 'checkbox', name: 'ripeti' });
+    const frequenzaRipeti = el('select', { name: 'frequenza' }, Object.entries(FREQUENZE).map(([v, t]) => el('option', { value: v }, t)));
+    const fino = el('input', { type: 'date', name: 'fino' });
+    const sceltaRipeti = el('div', { class: 'due', hidden: true },
+      el('div', null, el('label', null, 'Quanto spesso'), frequenzaRipeti),
+      el('div', null, el('label', null, 'Fino al (facoltativo)'), fino));
+    const notaRipeti = el('p', { class: 'sotto', hidden: true }, 'Si ripete da solo: il programma lo segna nel giorno previsto. Se quel giorno il PC è spento, lo segna appena lo accendi.');
+    ripeti.addEventListener('change', () => { sceltaRipeti.hidden = !ripeti.checked; notaRipeti.hidden = !ripeti.checked; });
     const aggiorna = () => {
       const x = voce(da.value), y = voce(a.value);
       spiega.textContent = x.tipo === 'risparmio' && y.tipo === 'risparmio' ? 'Scegli almeno un conto: tra due risparmi i soldi non si spostano da qui.'
@@ -843,12 +852,20 @@
       el('div', { class: 'due' }, el('div', null, el('label', null, 'Da'), da), el('div', null, el('label', null, 'A'), a)),
       spiega,
       el('label', null, 'Importo'), importo,
-      el('div', { class: 'due' }, el('div', null, el('label', null, 'Data'), data), el('div', null, el('label', null, 'Nota'), nota))), {
+      el('div', { class: 'due' }, el('div', null, el('label', null, 'Data'), data), el('div', null, el('label', null, 'Nota'), nota)),
+      el('label', { class: 'spunta' }, ripeti, 'Ripeti'), sceltaRipeti, notaRipeti), {
       salva: async () => {
         const c = F.leggiEuro(importo.value);
         if (c === null || c <= 0) { importo.focus(); throw new Error('Importo non valido'); }
         if (!data.value) throw new Error('Scegli la data');
         const m = F.movimentoSposta(voce(da.value), voce(a.value), c, data.value, nota.value.trim() || null);
+        if (ripeti.checked) {
+          if (fino.value && fino.value < data.value) { fino.focus(); throw new Error('La data di fine viene prima della data'); }
+          const f = await api('POST', '/api/spostamenti-fissi', F.spostamentoFisso(m, Number(frequenzaRipeti.value), fino.value));
+          avviso('Spostamento fisso salvato' + (f.prossima ? ' · prossimo il ' + F.breve(f.prossima) : ''));
+          mostra();
+          return true;
+        }
         await api('POST', '/api/movimenti', m);
         avviso(m.tipo !== 'spostamento' ? 'Soldi spostati' : m.centesimi < 0 ? 'Soldi messi da parte' : 'Soldi ripresi dai risparmi');
         mostra();
@@ -1129,7 +1146,8 @@
 
   async function vistaPagamenti() {
     const o = oggi(), meseOggi = meseDi(o);
-    const [elenco, suggeriti, r] = await Promise.all([api('GET', '/api/ricorrenti'), api('GET', '/api/ricorrenti/suggerimenti'), api('GET', '/api/mese?m=' + meseOggi)]);
+    const [elenco, suggeriti, r, fissi] = await Promise.all([api('GET', '/api/ricorrenti'), api('GET', '/api/ricorrenti/suggerimenti'),
+      api('GET', '/api/mese?m=' + meseOggi), api('GET', '/api/spostamenti-fissi')]);
     const fineMese = meseOggi + '-' + due(giorniNelMese(meseOggi));
     let pagati = 0, ritardo = 0;
     // Prima quelli con una scadenza (i ritardi vengono per primi perché hanno la data più vecchia), poi quelli finiti.
@@ -1158,12 +1176,19 @@
     const proposti = suggeriti.filter((s) => !via.includes(s.testo));
     const aggiungi = el('button', { type: 'button', class: 'principale', onclick: () => apriRicorrente(null) }, '+ Aggiungi pagamento');
 
-    const sinistra = el('section', { class: 'scheda' },
+    const schedaFissi = fissi.length ? el('section', { class: 'scheda scheda-fissi' },
+      el('div', { class: 'testa-scheda' }, el('h2', null, 'Spostamenti fissi')),
+      el('p', { class: 'sotto' }, 'Si segnano da soli nel giorno previsto.'),
+      el('div', { class: 'elenco' }, fissi.map((f) => el('button', { type: 'button', class: 'mov', onclick: () => apriSpostamentoFisso(f) },
+        el('span', { class: 'desc' }, el('b', null, f.modello.descrizione || 'Spostamento'),
+          el('span', null, FREQUENZE[f.frequenzaMesi] + ' · ' + (f.prossima ? 'prossimo il ' + F.breve(f.prossima) : 'Finito'))),
+        cifra(Math.abs(f.modello.centesimi)))))) : null;
+    const sinistra = el('div', { class: 'colonna' }, el('section', { class: 'scheda' },
       el('div', { class: 'testa-scheda' }, el('h2', null, 'Bollette, rate e abbonamenti'), el('span', { class: 'spazio' }),
         el('span', { class: 'sotto' }, elenco.length === 1 ? '1 pagamento' : elenco.length + ' pagamenti')),
       el('p', { class: 'sotto' }, 'Quelli non ancora pagati entrano in "Ancora da pagare" del mese. Clic su un pagamento per modificarlo.'),
       righe.length ? el('div', { class: 'elenco' }, righe)
-        : el('p', { class: 'vuoto' }, 'Nessun pagamento fisso. Aggiungi luce, gas, telefono, assicurazioni, abbonamenti e rate.'));
+        : el('p', { class: 'vuoto' }, 'Nessun pagamento fisso. Aggiungi luce, gas, telefono, assicurazioni, abbonamenti e rate.')), schedaFissi);
 
     const riepilogo = el('section', { class: 'scheda riepilogo' },
       el('div', { class: 'testa-scheda' }, el('h2', null, 'Questo mese')),
@@ -1259,6 +1284,42 @@
         if (!confirm('Eliminare «' + r.nome + '» dai pagamenti fissi?')) return false;
         await api('DELETE', '/api/ricorrenti/' + encodeURIComponent(r.id));
         avviso('Pagamento eliminato');
+        mostra();
+        return true;
+      }
+    });
+  }
+
+  /** Modifica di uno spostamento fisso: importo, frequenza e fine; "Non ripetere più" lo ferma. */
+  function apriSpostamentoFisso(f) {
+    const nome = f.modello.descrizione || 'questo spostamento';
+    const importo = el('input', { type: 'text', inputmode: 'decimal', class: 'importo', name: 'importo', autofocus: true, 'aria-label': 'Importo in euro',
+      value: F.euro(Math.abs(f.modello.centesimi)).replace(' €', '') });
+    const frequenza = el('select', { name: 'frequenza' }, Object.entries(FREQUENZE).map(([v, t]) => el('option', { value: v, selected: Number(v) === f.frequenzaMesi }, t)));
+    const fino = el('input', { type: 'date', name: 'fino', value: f.fine || '' });
+    finestra('Spostamento fisso', el('div', null,
+      el('p', { class: 'sotto' }, nome + (f.prossima ? ' · prossimo il ' + F.breve(f.prossima) : ' · finito')),
+      el('label', null, 'Importo'), importo,
+      el('div', { class: 'due' }, el('div', null, el('label', null, 'Quanto spesso'), frequenza),
+        el('div', null, el('label', null, 'Fino al (facoltativo)'), fino)),
+      el('p', { class: 'sotto' }, 'Le modifiche valgono per i prossimi: quelli già segnati restano come sono.')), {
+      salva: async (errore) => {
+        const c = F.leggiEuro(importo.value);
+        if (c === null || c <= 0) { errore.textContent = 'Importo non valido'; return false; }
+        if (fino.value && fino.value < f.inizio) { errore.textContent = 'La data di fine viene prima del primo spostamento'; return false; }
+        await api('POST', '/api/spostamenti-fissi', {
+          id: f.id, modello: Object.assign({}, f.modello, { centesimi: f.modello.centesimi < 0 ? -c : c }),
+          frequenzaMesi: Number(frequenza.value), inizio: f.inizio, fine: fino.value || null
+        });
+        avviso('Spostamento fisso salvato');
+        mostra();
+        return true;
+      },
+      etichettaElimina: 'Non ripetere più',
+      elimina: async () => {
+        if (!confirm('Non ripetere più «' + nome + '»? Gli spostamenti già segnati restano.')) return false;
+        await api('DELETE', '/api/spostamenti-fissi/' + encodeURIComponent(f.id));
+        avviso('Non si ripete più');
         mostra();
         return true;
       }

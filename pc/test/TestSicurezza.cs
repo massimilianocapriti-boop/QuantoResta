@@ -68,6 +68,7 @@ namespace QuantoResta.Test
                 new[] { "POST", "/api/titoli", "{}" }, new[] { "POST", "/api/titoli/x/prezzo", "{}" },
                 new[] { "POST", "/api/operazioni", "{}" }, new[] { "POST", "/api/copie/ripristina", "{}" },
                 new[] { "POST", "/api/movimenti", "{\"tipo\":\"spostamento\",\"centesimi\":-100}" },
+                new[] { "POST", "/api/spostamenti-fissi", "{}" }, new[] { "DELETE", "/api/spostamenti-fissi/sf-1", "" },
             };
             foreach (var c in si) T.Vero(Sicurezza.RichiedeConferma(c[0], c[1], c[2]), "chiede il codice: " + c[0] + " " + c[1] + " " + c[2]);
             var no = new[]

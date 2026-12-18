@@ -95,6 +95,13 @@ namespace QuantoResta
                 case "ricorrenti POST -": return SalvaRicorrente(a, corpo, ms);
                 case "ricorrenti DELETE id": a.Elimina("ricorrenti", id, ms); return new Dictionary<string, object>();
 
+                case "spostamenti-fissi GET -": return ElencoSpostamentiFissi(d);
+                case "spostamenti-fissi POST -": return SalvaSpostamentoFisso(a, corpo, ms, oggi);
+                case "spostamenti-fissi DELETE id":
+                    if (!d.spostamentiFissi.Any(x => x.id == id && !x.eliminato)) throw new ErroreApi(404, "Spostamento fisso sconosciuto");
+                    a.Elimina("spostamenti-fissi", id, ms);
+                    return new Dictionary<string, object>();
+
                 case "impostazioni GET -": return d.impostazioni;
                 case "impostazioni POST -": return SalvaImpostazioni(a, corpo, ms);
 
@@ -153,6 +160,11 @@ namespace QuantoResta
             if (m.tipo == "stipendio" && !Giorni.MeseValido(m.meseAssegnato)) m.meseAssegnato = BustePaga.MeseAssegnato(m.data);
 
             var d = a.Dati;
+            // Il collegamento a uno spostamento fisso lo mette solo il programma quando lo segna da solo:
+            // modificando il movimento a mano si tiene quello salvato, così quella data non si rifà.
+            var salvato = d.movimenti.FirstOrDefault(x => x.id == m.id);
+            m.spostamentoFisso = salvato == null ? null : salvato.spostamentoFisso;
+            m.dataPrevista = salvato == null ? null : salvato.dataPrevista;
             // Solo uno spostamento può andare a un risparmio (versamento) o tornarne (riscatto).
             if (m.tipo != "spostamento" || string.IsNullOrEmpty(m.risparmio)) m.risparmio = null;
             else if (!d.risparmi.Any(x => x.id == m.risparmio && !x.eliminato)) throw new ErroreApi(400, "Risparmio sconosciuto");
@@ -254,6 +266,67 @@ namespace QuantoResta
             else { salvata = r; salvata.testo = testo; }
             a.Salva(salvata, ms);
             return salvata;
+        }
+
+        // ---------- spostamenti fissi ----------
+
+        static Dictionary<string, object> ConProssima(SpostamentoFisso f, Dati d)
+        {
+            var js = new JavaScriptSerializer();
+            var o = js.Deserialize<Dictionary<string, object>>(js.Serialize(f));
+            o["prossima"] = SpostamentiFissi.Prossima(f, d.movimenti);
+            return o;
+        }
+
+        static object ElencoSpostamentiFissi(Dati d)
+        {
+            return d.spostamentiFissi.Where(x => !x.eliminato && x.modello != null)
+                .Select(x => ConProssima(x, d))
+                .OrderBy(o => (string)o["prossima"] ?? "9999", StringComparer.Ordinal)
+                .ToList();
+        }
+
+        static object SalvaSpostamentoFisso(Archivio a, string corpo, long ms, string oggi)
+        {
+            var f = Json.Leggi<SpostamentoFisso>(corpo);
+            var d = a.Dati;
+            var p = f == null ? null : f.modello;
+            if (p == null) throw new ErroreApi(400, "Manca lo spostamento da ripetere");
+            if (p.tipo != "spostamento" && p.tipo != "giroconto" && p.tipo != "carico")
+                throw new ErroreApi(400, "Si ripetono solo gli spostamenti di soldi");
+            if (!Elenchi.Conti.Contains(p.conto)) throw new ErroreApi(400, "Conto non valido");
+            if (p.centesimi == 0) throw new ErroreApi(400, "L'importo non può essere zero");
+            if (p.tipo == "spostamento" && !d.risparmi.Any(x => x.id == p.risparmio && !x.eliminato))
+                throw new ErroreApi(400, "Risparmio sconosciuto");
+            if (p.tipo == "giroconto" && !Elenchi.Conti.Contains(p.altroConto)) throw new ErroreApi(400, "Conto non valido");
+            if (p.tipo == "giroconto" && p.altroConto == p.conto) throw new ErroreApi(400, "Scegli due conti diversi");
+            if (p.tipo == "carico" && !Elenchi.Portafogli.Contains(p.portafoglio))
+                throw new ErroreApi(400, "Manca il portafoglio (contanti o Satispay)");
+            if (!Frequenze.Contains(f.frequenzaMesi)) throw new ErroreApi(400, "Frequenza non valida");
+            if (!Giorni.DataValida(f.inizio)) throw new ErroreApi(400, "Data non valida");
+            if (string.IsNullOrEmpty(f.fine)) f.fine = null;
+            else if (!Giorni.DataValida(f.fine) || string.CompareOrdinal(f.fine, f.inizio) < 0)
+                throw new ErroreApi(400, "Data di fine non valida");
+            if (string.IsNullOrEmpty(f.id)) f.id = "sf-" + Guid.NewGuid().ToString("N");
+            else if (d.spostamentiFissi.Any(x => x.id == f.id && x.eliminato)) throw new ErroreApi(404, "Spostamento fisso sconosciuto");
+            // Del modello si tengono solo i campi che servono a rifare lo spostamento.
+            f.modello = new Movimento
+            {
+                tipo = p.tipo,
+                conto = p.conto,
+                centesimi = p.centesimi,
+                risparmio = p.tipo == "spostamento" ? p.risparmio : null,
+                altroConto = p.tipo == "giroconto" ? p.altroConto : null,
+                portafoglio = p.tipo == "carico" ? p.portafoglio : null,
+                descrizione = string.IsNullOrWhiteSpace(p.descrizione) ? null : p.descrizione.Trim(),
+                nota = string.IsNullOrWhiteSpace(p.nota) ? null : p.nota.Trim()
+            };
+            f.eliminato = false;
+            a.Salva(f, ms);
+            int segnati = SpostamentiFissi.Genera(a, oggi, ms);
+            var o = ConProssima(f, d);
+            o["segnati"] = segnati;
+            return o;
         }
 
         // ---------- ricorrenti ----------

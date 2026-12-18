@@ -188,6 +188,19 @@
     return Object.assign(base, { tipo: 'giroconto', altroConto: a.id, descrizione: a.carta ? 'Pagamento ' + a.nome : da.nome + ' → ' + a.nome });
   }
 
+  /** "Ripeti" in Sposta soldi (18/12/2026): dal movimento costruito da movimentoSposta al corpo per
+   * POST /api/spostamenti-fissi. Il modello tiene solo i campi che servono a rifare lo spostamento. */
+  function spostamentoFisso(m, frequenzaMesi, fine) {
+    return {
+      modello: {
+        tipo: m.tipo, conto: m.conto, centesimi: m.centesimi,
+        risparmio: m.risparmio || null, altroConto: m.altroConto || null, portafoglio: m.portafoglio || null,
+        descrizione: m.descrizione || null, nota: m.nota || null
+      },
+      frequenzaMesi, inizio: m.data, fine: fine || null
+    };
+  }
+
   /** Spesa con la carta: provvisoria finché si importa il file della banca. Il file di Revolut non si
    * importa, quindi con Revolut la spesa è subito definitiva. */
   function spesaCarta(conto) {
@@ -196,7 +209,7 @@
       : { provvisoria: true, nota: 'Resta "provvisoria" finché non importi i movimenti della banca: allora le due righe si uniscono.' };
   }
 
-  const Formato = { leggiEuro, leggiSaldo, leggiNumero, leggiPercentuale, riassuntoRisparmi, movimentoSposta, spesaCarta, numero, euro, meseEsteso, giorno, breve, quando, MESI };
+  const Formato = { leggiEuro, leggiSaldo, leggiNumero, leggiPercentuale, riassuntoRisparmi, movimentoSposta, spostamentoFisso, spesaCarta, numero, euro, meseEsteso, giorno, breve, quando, MESI };
   if (typeof module !== 'undefined' && module.exports) module.exports = Formato;
   else radice.Formato = Formato;
 })(this);

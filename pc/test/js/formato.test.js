@@ -222,3 +222,19 @@ test('spesaCarta: Revolut subito definitiva, le altre carte provvisorie (18/12/2
   for (const c of ['bper', 'bpercredito', 'nexi'])
     assert.deepStrictEqual(F.spesaCarta(c), { provvisoria: true, nota: 'Resta "provvisoria" finché non importi i movimenti della banca: allora le due righe si uniscono.' });
 });
+
+test('spostamentoFisso: dal movimento di Sposta soldi al corpo per l\'API (18/12/2026)', () => {
+  const bper = { tipo: 'conto', id: 'bper', nome: 'Conto BPER', portafoglio: false, carta: false };
+  const fondo = { tipo: 'risparmio', id: 'r-prova', nome: 'Fondo di prova' };
+  const rev = { tipo: 'conto', id: 'revolut', nome: 'Revolut', portafoglio: false, carta: false };
+  assert.deepStrictEqual(F.spostamentoFisso(F.movimentoSposta(bper, fondo, 12345, '2027-01-05', null), 1, ''), {
+    modello: { tipo: 'spostamento', conto: 'bper', centesimi: -12345, risparmio: 'r-prova', altroConto: null, portafoglio: null, descrizione: 'Messo da parte · Fondo di prova', nota: null },
+    frequenzaMesi: 1, inizio: '2027-01-05', fine: null
+  });
+  const giro = F.spostamentoFisso(F.movimentoSposta(bper, rev, 5000, '2027-01-10', 'spese comuni'), 3, '2027-12-31');
+  assert.deepStrictEqual(giro, {
+    modello: { tipo: 'giroconto', conto: 'bper', centesimi: -5000, risparmio: null, altroConto: 'revolut', portafoglio: null, descrizione: 'Conto BPER → Revolut', nota: 'spese comuni' },
+    frequenzaMesi: 3, inizio: '2027-01-10', fine: '2027-12-31'
+  });
+  assert.strictEqual('data' in giro.modello || 'fonte' in giro.modello || 'id' in giro.modello, false);
+});

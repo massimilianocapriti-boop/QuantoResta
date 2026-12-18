@@ -32,6 +32,7 @@ namespace QuantoResta
             switch (p[1])
             {
                 case "ricorrenti":
+                case "spostamenti-fissi":
                 case "impostazioni":
                 case "risparmi":
                 case "valori-risparmio":

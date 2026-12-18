@@ -112,6 +112,7 @@ namespace QuantoResta
             else if (r is ContributoBusta) Sostituisci(Dati.contributiBusta, (ContributoBusta)r);
             else if (r is Titolo) Sostituisci(Dati.titoli, (Titolo)r);
             else if (r is Operazione) Sostituisci(Dati.operazioni, (Operazione)r);
+            else if (r is SpostamentoFisso) Sostituisci(Dati.spostamentiFissi, (SpostamentoFisso)r);
             else if (r is Impostazioni) Dati.impostazioni = (Impostazioni)r;
             else throw new ArgumentException("Tipo di record sconosciuto: " + r.GetType().Name);
             Scrivi();
@@ -139,6 +140,7 @@ namespace QuantoResta
                 case "contributi-busta": return Dati.contributiBusta.Cast<Record>();
                 case "titoli": return Dati.titoli.Cast<Record>();
                 case "operazioni": return Dati.operazioni.Cast<Record>();
+                case "spostamenti-fissi": return Dati.spostamentiFissi.Cast<Record>();
                 default: throw new ArgumentException("Collezione sconosciuta: " + collezione);
             }
         }
