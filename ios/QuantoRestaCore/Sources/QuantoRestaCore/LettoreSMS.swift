@@ -5,62 +5,84 @@ import Crypto
 public enum EsitoSMS: Equatable, Sendable {
     /// Una spesa Nexi riconosciuta, pronta per la coda.
     case spesa(Movimento)
-    /// Un SMS che non è una richiesta di autorizzazione Nexi: si mostra in "Da controllare".
+    /// Un SMS che non è una richiesta di autorizzazione Nexi o BPER: si mostra in "Da controllare".
     case daControllare(String)
     /// Lo stesso SMS era già stato letto (solo da `Archivio.aggiungiSMS`).
     case giaVisto
 }
 
-/// Trasforma gli SMS Nexi di richiesta autorizzazione in spese provvisorie.
+/// Trasforma in spese provvisorie gli SMS di richiesta autorizzazione di Nexi (carta Nexi) e di BPER
+/// (carta di credito BPER: secondo l'utente gli SMS BPER vengono solo da lì, 19/12/2026).
 /// Dell'SMS si tengono solo importo, giorno, esercente e luogo: mai le cifre della carta.
 public enum LettoreSMS {
     private static let testa = try! NSRegularExpression(
         pattern: #"^Nexi: richiesta autorizzazione EUR ([0-9][0-9.,]*) ([0-9]{1,2})/([0-9]{1,2}) ([0-9]{1,2})\.([0-9]{2}) - (.+)$"#,
         options: [.dotMatchesLineSeparators])
-    private static let cifreCarta = try! NSRegularExpression(pattern: #"(?i)(carta)\W{0,3}[*•xX]*[0-9]{3,}"#)
+    /// "E' stata richiesta un'autorizzazione di 12.34 EUR - carta BPER 000 - 05/01 h 18.30 - NEGOZIO. Info …":
+    /// stessi sei gruppi di quello Nexi (importo, giorno, mese, ora, minuti, resto).
+    private static let testaBPER = try! NSRegularExpression(
+        pattern: #"^(?:E['’]|È) stata richiesta un['’]autorizzazione di ([0-9][0-9.,]*) EUR - carta BPER\b[^-]* - ([0-9]{1,2})/([0-9]{1,2}) (?:h )?([0-9]{1,2})\.([0-9]{2}) - (.+)$"#,
+        options: [.dotMatchesLineSeparators, .caseInsensitive])
+    private static let cifreCarta = try! NSRegularExpression(pattern: #"(?i)(carta(?: BPER)?)\W{0,3}[*•xX]*[0-9]{3,}"#)
 
-    /// Il testo di un SMS da controllare senza le ultime cifre della carta ("Carta ••••").
+    /// Il testo di un SMS da controllare senza le ultime cifre della carta ("Carta ••••", "carta BPER ••••").
     static func senzaCifreCarta(_ t: String) -> String {
         cifreCarta.stringByReplacingMatches(in: t, options: [], range: NSRange(t.startIndex..., in: t), withTemplate: "$1 ••••")
     }
 
     private static let codiceInFondo = try! NSRegularExpression(pattern: #"\s+[0-9]{6,8}$"#)
+    private static let infoInFondo = try! NSRegularExpression(pattern: #"\.?\s+Info\b.*$"#, options: [.dotMatchesLineSeparators])
+
+    /// Il resto di un SMS BPER senza ". Info <numero>" e senza il punto finale.
+    static func senzaInfo(_ t: String) -> String {
+        var s = infoInFondo.stringByReplacingMatches(in: t, options: [], range: NSRange(t.startIndex..., in: t), withTemplate: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.hasSuffix(".") { s.removeLast() }
+        return s
+    }
 
     public static func leggi(_ testo: String, ricevuto: Date, fuso: TimeZone, dispositivo: String, id: String) -> EsitoSMS {
         let pulito = testo.trimmingCharacters(in: .whitespacesAndNewlines)
         let tutto = NSRange(pulito.startIndex..., in: pulito)
-        guard let m = testa.firstMatch(in: pulito, options: [], range: tutto), m.numberOfRanges == 7 else {
-            return .daControllare(senzaCifreCarta(testo))
-        }
-        func gruppo(_ i: Int) -> String {
-            guard let r = Range(m.range(at: i), in: pulito) else { return "" }
-            return String(pulito[r])
-        }
-        guard let centesimi = importo(gruppo(1)), centesimi > 0,
-              let giorno = Int(gruppo(2)), let mese = Int(gruppo(3)),
-              let ora = Int(gruppo(4)), let minuto = Int(gruppo(5)), ora < 24, minuto < 60,
-              let data = giornoDellaSpesa(giorno: giorno, mese: mese, ricevuto: ricevuto, fuso: fuso)
-        else { return .daControllare(senzaCifreCarta(testo)) }
+        for (modello, conto) in [(testa, "nexi"), (testaBPER, "bpercredito")] {
+            guard let m = modello.firstMatch(in: pulito, options: [], range: tutto), m.numberOfRanges == 7 else { continue }
+            func gruppo(_ i: Int) -> String {
+                guard let r = Range(m.range(at: i), in: pulito) else { return "" }
+                return String(pulito[r])
+            }
+            let resto = conto == "nexi" ? gruppo(6) : senzaInfo(gruppo(6))
+            guard let centesimi = importo(gruppo(1)), centesimi > 0,
+                  let giorno = Int(gruppo(2)), let mese = Int(gruppo(3)),
+                  let ora = Int(gruppo(4)), let minuto = Int(gruppo(5)), ora < 24, minuto < 60,
+                  let data = giornoDellaSpesa(giorno: giorno, mese: mese, ricevuto: ricevuto, fuso: fuso),
+                  let chi = esercenteEDescrizione(resto)
+            else { return .daControllare(senzaCifreCarta(testo)) }
 
+            return .spesa(Movimento(
+                id: id, data: data, centesimi: -centesimi, descrizione: chi.descrizione, esercente: chi.esercente,
+                categoria: nil, conto: conto, tipo: "spesa", portafoglio: nil, provvisorio: true, fonte: "sms",
+                chiave: chiave(testo), nota: nil, modificato: millisecondi(ricevuto), dispositivo: dispositivo,
+                eliminato: false))
+        }
+        return .daControllare(senzaCifreCarta(testo))
+    }
+
+    /// Dalle parti divise da " - ": l'esercente (senza il codice del terminale in fondo) e la descrizione
+    /// "esercente · luogo". Nil se manca l'esercente.
+    static func esercenteEDescrizione(_ resto: String) -> (esercente: String, descrizione: String)? {
         var parti: [String] = []
-        for parte in gruppo(6).components(separatedBy: " - ") {
+        for parte in resto.components(separatedBy: " - ") {
             let p = parte.trimmingCharacters(in: .whitespacesAndNewlines)
             if p.lowercased().hasPrefix("verifica le spese") { break }
             if p.isEmpty || p.contains("Carta") || p.lowercased().contains("nexi.it") { continue }
             parti.append(p)
         }
-        guard let prima = parti.first else { return .daControllare(senzaCifreCarta(testo)) }
+        guard let prima = parti.first else { return nil }
         let esercente = codiceInFondo.stringByReplacingMatches(
             in: prima, options: [], range: NSRange(prima.startIndex..., in: prima), withTemplate: "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !esercente.isEmpty else { return .daControllare(senzaCifreCarta(testo)) }
-        let descrizione = ([esercente] + parti.dropFirst()).joined(separator: " · ")
-
-        return .spesa(Movimento(
-            id: id, data: data, centesimi: -centesimi, descrizione: descrizione, esercente: esercente,
-            categoria: nil, conto: "nexi", tipo: "spesa", portafoglio: nil, provvisorio: true, fonte: "sms",
-            chiave: chiave(testo), nota: nil, modificato: millisecondi(ricevuto), dispositivo: dispositivo,
-            eliminato: false))
+        guard !esercente.isEmpty else { return nil }
+        return (esercente, ([esercente] + parti.dropFirst()).joined(separator: " · "))
     }
 
     /// La frase che l'azione dei Comandi rapidi mostra dopo l'SMS: niente cifre della carta.
